@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Reminders</string>
+    <string name="widget_name">Reminders</string>
+    <string name="widget_description">Active reminders</string>
+
+    <string name="reminders_title">Reminders</string>
+    <string name="section_active">Active</string>
+    <string name="section_completed">Completed</string>
+    <string name="empty_active_title">No active reminders yet</string>
+    <string name="empty_active_hint">Tap «+» to create a reminder</string>
+    <string name="empty_completed">No completed reminders yet</string>
+    <string name="clear_completed">Clear</string>
+    <string name="clear_completed_title">Clear completed?</string>
+    <string name="clear_completed_message">All completed reminders will be permanently deleted.</string>
+    <string name="favorites_only">Favorites only</string>
+
+    <string name="create_title">New reminder</string>
+    <string name="edit_title">Edit reminder</string>
+    <string name="deleted_undo">Reminder deleted</string>
+    <string name="undo">Undo</string>
+    <string name="label_name">Title</string>
+    <string name="hint_name">e.g. Clean the apartment</string>
+    <string name="label_date">Date</string>
+    <string name="label_time">Time</string>
+    <string name="label_repeat">Repeat</string>
+    <string name="repeat_off">Does not repeat</string>
+    <string name="repeat_interval">Repeat interval</string>
+    <string name="repeat_hourly">Every hour</string>
+    <string name="repeat_hours">Every %1$d h</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_days">Every %1$d days</string>
+    <string name="repeat_count">Number of repeats</string>
+    <string name="favorite">Favorite</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="error_empty_name">Enter a reminder title</string>
+    <string name="error_past_time">Choose a time in the future</string>
+    <string name="error_save_failed">Could not save the reminder</string>
+    <string name="pick_date">Pick a date</string>
+    <string name="pick_time">Pick a time</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="previous_year">Previous year</string>
+    <string name="next_year">Next year</string>
+    <string name="hour">Hour</string>
+    <string name="minute">Minute</string>
+    <string name="time_invalid">Enter hours from 0 to 23 and minutes from 0 to 59</string>
+    <string name="ok">OK</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="back">Back</string>
+    <string name="section_language">Language</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="section_theme">Theme</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_system">System</string>
+    <string name="section_sound">Notification sound</string>
+    <string name="sound_default">System default</string>
+    <string name="sound_change">Choose a sound</string>
+    <string name="section_background">Background image</string>
+    <string name="background_default">Default background</string>
+    <string name="background_choose">Choose an image</string>
+    <string name="background_change">Change image</string>
+    <string name="background_remove">Remove image</string>
+    <string name="section_data">Data</string>
+    <string name="export_reminders">Export reminders</string>
+    <string name="import_reminders">Import reminders</string>
+    <string name="export_success">File saved to Downloads</string>
+    <string name="export_failed">Export failed</string>
+    <string name="import_success">Reminders imported</string>
+    <string name="import_failed">Import failed</string>
+    <string name="import_invalid">The file is corrupted or has an invalid format</string>
+    <string name="import_merge_title">Import reminders</string>
+    <string name="import_merge_message">Add imported reminders to the existing ones or replace the current list?</string>
+    <string name="import_add">Add</string>
+    <string name="import_replace">Replace</string>
+
+    <string name="notification_channel_name">Reminders</string>
+    <string name="notification_channel_desc">Notifications for scheduled reminders</string>
+    <string name="notification_body">Don\'t forget to complete your reminder.</string>
+    <string name="notification_complete">Complete</string>
+
+    <string name="permission_notifications_title">Allow notifications</string>
+    <string name="permission_notifications_msg">Without this permission reminders will not be delivered.</string>
+    <string name="permission_exact_alarm_title">Exact reminders</string>
+    <string name="permission_exact_alarm_msg">For exact delivery at the chosen time, allow \u201CAlarms &amp; reminders\u201D in Android settings.</string>
+    <string name="permission_open_settings">Open settings</string>
+    <string name="permission_later">Later</string>
+
+    <string name="repeats_left">Repeats left: %1$d</string>
+    <string name="occurs_today">today</string>
+    <string name="occurs_tomorrow">tomorrow</string>
+</resources>

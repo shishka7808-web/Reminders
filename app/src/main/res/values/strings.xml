@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Напоминания</string>
+    <string name="widget_name">Напоминания</string>
+    <string name="widget_description">Активные напоминания</string>
+
+    <!-- Main screen -->
+    <string name="reminders_title">Напоминания</string>
+    <string name="section_active">Активные</string>
+    <string name="section_completed">Завершённые</string>
+    <string name="empty_active_title">Пока нет активных напоминаний</string>
+    <string name="empty_active_hint">Нажмите «+», чтобы создать напоминание</string>
+    <string name="empty_completed">Завершённых напоминаний пока нет</string>
+    <string name="clear_completed">Очистить</string>
+    <string name="clear_completed_title">Очистить завершённые?</string>
+    <string name="clear_completed_message">Все завершённые напоминания будут удалены безвозвратно.</string>
+    <string name="favorites_only">Только избранное</string>
+
+    <!-- Create screen -->
+    <string name="create_title">Новое напоминание</string>
+    <string name="edit_title">Редактировать напоминание</string>
+    <string name="deleted_undo">Напоминание удалено</string>
+    <string name="undo">Отменить</string>
+    <string name="label_name">Название</string>
+    <string name="hint_name">Например: Убраться в квартире</string>
+    <string name="label_date">Дата</string>
+    <string name="label_time">Время</string>
+    <string name="label_repeat">Повторение</string>
+    <string name="repeat_off">Не повторять</string>
+    <string name="repeat_interval">Интервал повторения</string>
+    <string name="repeat_hourly">Каждый час</string>
+    <string name="repeat_hours">Каждые %1$d ч</string>
+    <string name="repeat_daily">Ежедневно</string>
+    <string name="repeat_days">Каждые %1$d дн.</string>
+    <string name="repeat_count">Количество повторов</string>
+    <string name="favorite">Избранное</string>
+    <string name="save">Сохранить</string>
+    <string name="cancel">Отмена</string>
+    <string name="delete">Удалить</string>
+    <string name="error_empty_name">Введите название напоминания</string>
+    <string name="error_past_time">Выберите время в будущем</string>
+    <string name="error_save_failed">Не удалось сохранить напоминание</string>
+    <string name="pick_date">Выберите дату</string>
+    <string name="pick_time">Выберите время</string>
+    <string name="previous_month">Предыдущий месяц</string>
+    <string name="next_month">Следующий месяц</string>
+    <string name="previous_year">Предыдущий год</string>
+    <string name="next_year">Следующий год</string>
+    <string name="hour">Часы</string>
+    <string name="minute">Минуты</string>
+    <string name="time_invalid">Введите часы от 0 до 23 и минуты от 0 до 59</string>
+    <string name="ok">ОК</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Настройки</string>
+    <string name="back">Назад</string>
+    <string name="section_language">Язык</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="section_theme">Тема</string>
+    <string name="section_appearance">Внешний вид</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_system">Системная</string>
+    <string name="section_sound">Звук уведомлений</string>
+    <string name="sound_default">Системный по умолчанию</string>
+    <string name="sound_change">Выбрать звук</string>
+    <string name="section_background">Фоновое изображение</string>
+    <string name="background_default">Стандартный фон</string>
+    <string name="background_choose">Выбрать изображение</string>
+    <string name="background_change">Изменить изображение</string>
+    <string name="background_remove">Удалить изображение</string>
+    <string name="section_data">Данные</string>
+    <string name="export_reminders">Экспорт напоминаний</string>
+    <string name="import_reminders">Импорт напоминаний</string>
+    <string name="export_success">Файл сохранён в «Загрузки»</string>
+    <string name="export_failed">Не удалось выполнить экспорт</string>
+    <string name="import_success">Напоминания импортированы</string>
+    <string name="import_failed">Не удалось импортировать файл</string>
+    <string name="import_invalid">Файл повреждён или имеет неверный формат</string>
+    <string name="import_merge_title">Импорт напоминаний</string>
+    <string name="import_merge_message">Добавить импортированные напоминания к существующим или заменить текущий список?</string>
+    <string name="import_add">Добавить</string>
+    <string name="import_replace">Заменить</string>
+
+    <!-- Notification -->
+    <string name="notification_channel_name">Напоминания</string>
+    <string name="notification_channel_desc">Уведомления о запланированных напоминаниях</string>
+    <string name="notification_body">Не забудьте выполнить своё напоминание.</string>
+    <string name="notification_complete">Завершить</string>
+
+    <!-- Permissions -->
+    <string name="permission_notifications_title">Разрешите уведомления</string>
+    <string name="permission_notifications_msg">Без этого разрешения напоминания не будут приходить.</string>
+    <string name="permission_exact_alarm_title">Точные напоминания</string>
+    <string name="permission_exact_alarm_msg">Для точного срабатывания в заданное время разрешите «Будильники и напоминания» в настройках Android.</string>
+    <string name="permission_open_settings">Открыть настройки</string>
+    <string name="permission_later">Позже</string>
+
+    <string name="repeats_left">Осталось повторов: %1$d</string>
+    <string name="occurs_today">сегодня</string>
+    <string name="occurs_tomorrow">завтра</string>
+</resources>

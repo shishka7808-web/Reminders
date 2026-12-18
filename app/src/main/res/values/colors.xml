@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#120A26</color>
+    <color name="accent">#C9A8FF</color>
+    <color name="accent_secondary">#B79CFF</color>
+    <color name="star_gold">#FFC93C</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>
