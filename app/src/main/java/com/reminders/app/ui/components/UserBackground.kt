@@ -57,12 +57,7 @@ fun UserBackground(
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                alpha = if (dark) 0.30f else 0.24f
-            )
-            Box(
-                Modifier.fillMaxSize().background(
-                    if (dark) Color.Black.copy(alpha = 0.48f) else Color.White.copy(alpha = 0.50f)
-                )
+                alpha = 1.0f
             )
         }
         content()

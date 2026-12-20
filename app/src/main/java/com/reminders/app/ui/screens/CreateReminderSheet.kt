@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
@@ -72,11 +73,18 @@ import com.reminders.app.data.Reminder
 import com.reminders.app.data.repeatIntervalLabel
 import com.reminders.app.ui.CreateReminderViewModel
 import com.reminders.app.ui.CreateReminderViewModelFactory
-import com.reminders.app.ui.components.unifiedSurface
 import com.reminders.app.ui.components.ReminderDateDialog
 import com.reminders.app.ui.components.ReminderTimeDialog
+import com.reminders.app.ui.components.StitchToggle
 import com.reminders.app.ui.components.livingPress
+import com.reminders.app.ui.components.stitchGlassTile
+import com.reminders.app.ui.components.stitchInputBorderColor
+import com.reminders.app.ui.components.stitchInputFillColor
+import com.reminders.app.ui.components.stitchPrimaryBrush
+import com.reminders.app.ui.components.stitchSheetBrush
 import com.reminders.app.ui.theme.StarGold
+import com.reminders.app.ui.theme.StitchText
+import com.reminders.app.ui.theme.isStitchDarkTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -127,25 +135,25 @@ fun CreateReminderSheet(
     val triggerTime = remember(state.triggerAtEpoch) {
         Instant.ofEpochMilli(state.triggerAtEpoch).atZone(zoneId).toLocalTime()
     }
-    val accent = sheetAccent()
-    val onAccent = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF261943) else Color.White
+    val accent = MaterialTheme.colorScheme.primary
+    val onAccent = MaterialTheme.colorScheme.onPrimaryContainer
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        // Keep the sheet translucent so the root backdrop blur remains visible
-        // through its material instead of becoming a flat white panel.
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-        scrimColor = Color.Black.copy(alpha = 0.46f),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        // Stitch .liquid-glass-sheet: the gradient lives in the content below;
+        // the root backdrop blur (AppRoot) provides the frosted scrim effect.
+        containerColor = Color.Transparent,
+        scrimColor = Color.Transparent,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         dragHandle = {
-            // Thin translucent drag handle.
+            // Stitch drag handle: 40×4 outline-variant pill.
             Spacer(Modifier.height(8.dp))
             Box(
                 modifier = Modifier
                     .size(width = 40.dp, height = 4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))
+                    .background(MaterialTheme.colorScheme.outlineVariant)
             )
             Spacer(Modifier.height(8.dp))
         }
@@ -153,6 +161,7 @@ fun CreateReminderSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(stitchSheetBrush())
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioNoBouncy,
@@ -162,15 +171,47 @@ fun CreateReminderSheet(
                     .verticalScroll(rememberScrollState())
                     .imePadding()
                     .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp)
+                    .padding(top = 8.dp, bottom = 32.dp)
             ) {
-            Text(
-                text = stringResource(
-                    if (state.isEditing) R.string.edit_title else R.string.create_title
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(
+                        if (state.isEditing) R.string.edit_title else R.string.create_title
+                    ),
+                    style = StitchText.headlineMd,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                // Stitch close button: 36px glass tile with close icon.
+                val closeInteraction = remember { MutableInteractionSource() }
+                val closePressed by closeInteraction.collectIsPressedAsState()
+                val closeScale by animateFloatAsState(
+                    targetValue = if (closePressed) 0.95f else 1f,
+                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 700f),
+                    label = "close scale"
+                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .scale(closeScale)
+                        .stitchGlassTile(cornerRadius = 9999.dp)
+                        .clickable(
+                            interactionSource = closeInteraction,
+                            indication = null
+                        ) { onDismiss() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.cancel),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
             Spacer(Modifier.height(16.dp))
 
             // Title + favorite: one aligned row, matching the compact system-control layout.
@@ -191,22 +232,25 @@ fun CreateReminderSheet(
                         focusedBorderColor = accent,
                         focusedLabelColor = accent,
                         cursorColor = accent,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                        unfocusedBorderColor = stitchInputBorderColor(),
+                        unfocusedContainerColor = stitchInputFillColor(),
+                        focusedContainerColor = stitchInputFillColor(),
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
                 val favoriteInteraction = remember { MutableInteractionSource() }
                 val favoritePressed by favoriteInteraction.collectIsPressedAsState()
                 val favoriteScale by animateFloatAsState(
-                    targetValue = if (favoritePressed) 0.86f else 1f,
+                    targetValue = if (favoritePressed) 0.95f else 1f,
                     animationSpec = spring(dampingRatio = 0.62f, stiffness = 700f),
                     label = "favorite scale"
                 )
                 Box(
                     modifier = Modifier
-                        .size(58.dp)
+                        .size(48.dp)
                         .scale(favoriteScale)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f))
+                        .stitchGlassTile(cornerRadius = 9999.dp)
                         .clickable(
                             interactionSource = favoriteInteraction,
                             indication = null
@@ -216,15 +260,15 @@ fun CreateReminderSheet(
                     Icon(
                         imageVector = if (state.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                         contentDescription = stringResource(R.string.favorite),
-                        tint = if (state.isFavorite) StarGold else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (state.isFavorite) accent else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // Date + Time in a row
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Date + Time glass tiles (grid grid-cols-2 gap-gutter-md)
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 GlassPickerRow(
                     label = stringResource(R.string.label_date),
                     value = formatDate(triggerDate),
@@ -239,9 +283,9 @@ fun CreateReminderSheet(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // Repeat toggle + interval
+            // Repeat toggle + interval (Stitch toggle-label component)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -249,21 +293,20 @@ fun CreateReminderSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.label_repeat),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = StitchText.bodyLg,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     if (state.repeatEnabled) {
                         Text(
                             text = repeatIntervalLabel(state.repeatIntervalHours, Locale.getDefault()),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = StitchText.bodyMd,
                             color = accent
                         )
                     }
                 }
-                Switch(
+                StitchToggle(
                     checked = state.repeatEnabled,
-                    onCheckedChange = viewModel::onRepeatEnabledChange,
-                    colors = SwitchDefaults.colors(checkedTrackColor = accent, checkedBorderColor = accent, checkedThumbColor = Color.White)
+                    onCheckedChange = viewModel::onRepeatEnabledChange
                 )
             }
 
@@ -328,17 +371,19 @@ fun CreateReminderSheet(
 
             Spacer(Modifier.height(12.dp))
 
-            // Save button with plus icon
+            // Save CTA: Stitch .liquid-glass-primary full-width pill.
             val saveInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = viewModel::save,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(stitchPrimaryBrush())
                     .livingPress(saveInteraction),
                 interactionSource = saveInteraction,
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = onAccent),
                 contentPadding = PaddingValues(0.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -350,8 +395,7 @@ fun CreateReminderSheet(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.save),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = StitchText.labelLg,
                         color = onAccent
                     )
                 }
@@ -390,8 +434,9 @@ fun CreateReminderSheet(
 }
 
 @Composable
-private fun sheetAccent(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFC5ADFF) else Color(0xFF7253BF)
+private fun sheetAccent(): Color = MaterialTheme.colorScheme.primary
 
+/** Stitch card-interactive-2 tile: label-md caption + title-md value. */
 @Composable
 private fun GlassPickerRow(
     label: String,
@@ -403,22 +448,22 @@ private fun GlassPickerRow(
     Column(
         modifier = modifier
             .livingPress(interaction)
-            .unifiedSurface(cornerRadius = 20.dp, shadowElevation = 3.dp)
+            .stitchGlassTile(cornerRadius = 20.dp)
             .clickable(
                 interactionSource = interaction,
                 indication = null
             ) { onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = StitchText.labelMd,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(2.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge,
+            style = StitchText.titleMd,
             color = MaterialTheme.colorScheme.onSurface
         )
     }

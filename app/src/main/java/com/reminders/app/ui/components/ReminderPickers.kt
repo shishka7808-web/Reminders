@@ -241,7 +241,7 @@ fun ReminderTimeDialog(initialTime: LocalTime, onDismiss: () -> Unit, onConfirm:
 }
 
 @Composable
-private fun pickerAccent(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFC5ADFF) else Color(0xFF7253BF)
+private fun pickerAccent(): Color = MaterialTheme.colorScheme.primary
 
 @Composable
-private fun pickerOnAccent(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF261943) else Color.White
+private fun pickerOnAccent(): Color = MaterialTheme.colorScheme.onPrimary

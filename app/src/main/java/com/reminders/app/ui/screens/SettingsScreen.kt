@@ -10,13 +10,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -37,11 +41,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,6 +84,8 @@ import com.reminders.app.ui.SettingsViewModel
 import com.reminders.app.ui.SettingsViewModelFactory
 import com.reminders.app.ui.components.unifiedSurface
 import com.reminders.app.ui.components.livingPress
+import com.reminders.app.ui.components.stitchGlassTile
+import com.reminders.app.ui.theme.StitchText
 import kotlinx.coroutines.launch
 
 @Composable
@@ -141,28 +151,49 @@ fun SettingsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         Column(modifier = Modifier.fillMaxSize()) {
-        // Top bar
+        // Top bar: Stitch glass-tile back button + headline-lg title.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 8.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            val backInteraction = remember { MutableInteractionSource() }
+            val backPressed by backInteraction.collectIsPressedAsState()
+            val backScale by animateFloatAsState(
+                targetValue = if (backPressed) 0.95f else 1f,
+                animationSpec = androidx.compose.animation.core.tween(
+                    durationMillis = 120,
+                    easing = com.reminders.app.ui.theme.StitchMotion.StateChange
+                ),
+                label = "back scale"
+            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .scaleCompat(backScale)
+                    .stitchGlassTile(cornerRadius = 9999.dp)
+                    .clickable(
+                        interactionSource = backInteraction,
+                        indication = null,
+                        onClick = onBack
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.back),
-                    tint = MaterialTheme.colorScheme.onBackground
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(18.dp)
                 )
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(16.dp))
             Text(
                 text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground
+                style = StitchText.headlineLg,
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
 
@@ -178,7 +209,7 @@ fun SettingsScreen(
             SectionTitle(stringResource(R.string.section_appearance))
             SettingsGroup {
                 SettingsRow(
-                    icon = { Icon(Icons.Filled.Language, null) },
+                    icon = { StitchRowIcon(Icons.Filled.Language) },
                     title = stringResource(R.string.section_language),
                     value = when (state.language) {
                         AppLanguage.RUSSIAN -> stringResource(R.string.language_ru)
@@ -189,7 +220,7 @@ fun SettingsScreen(
                 )
                 GroupDivider()
                 SettingsRow(
-                    icon = { Icon(Icons.Filled.Palette, null) },
+                    icon = { StitchRowIcon(Icons.Filled.Palette) },
                     title = stringResource(R.string.section_theme),
                     value = when (state.theme) {
                         ThemeMode.LIGHT -> stringResource(R.string.theme_light)
@@ -200,7 +231,7 @@ fun SettingsScreen(
                 )
                 GroupDivider()
                 SettingsRow(
-                    icon = { Icon(Icons.Filled.Image, null) },
+                    icon = { StitchRowIcon(Icons.Filled.Image) },
                     title = stringResource(R.string.section_background),
                     value = if (state.backgroundUri.isBlank()) stringResource(R.string.background_default) else stringResource(R.string.background_change),
                     onClick = { backgroundLauncher.launch(arrayOf("image/*")) }
@@ -218,7 +249,7 @@ fun SettingsScreen(
                     Column {
                         GroupDivider()
                         SettingsRow(
-                            icon = { Icon(Icons.Filled.Image, null) },
+                            icon = { StitchRowIcon(Icons.Filled.HideImage) },
                             title = stringResource(R.string.background_remove),
                             onClick = { viewModel.setBackground("") }
                         )
@@ -232,7 +263,7 @@ fun SettingsScreen(
             SectionTitle(stringResource(R.string.section_sound))
             SettingsGroup {
                 SettingsRow(
-                    icon = { Icon(Icons.Filled.Notifications, null) },
+                    icon = { StitchRowIcon(Icons.Filled.Notifications) },
                     title = stringResource(R.string.section_sound),
                     value = if (state.soundUri.isBlank()) stringResource(R.string.sound_default) else stringResource(R.string.sound_change),
                     onClick = {
@@ -260,9 +291,9 @@ fun SettingsScreen(
             // Data
             SectionTitle(stringResource(R.string.section_data))
             SettingsGroup {
-                SettingsRow(icon = { Icon(Icons.Filled.Storage, null) }, title = stringResource(R.string.export_reminders), onClick = { viewModel.export(context) })
+                SettingsRow(icon = { StitchRowIcon(Icons.Filled.UploadFile) }, title = stringResource(R.string.export_reminders), onClick = { viewModel.export(context) })
                 GroupDivider()
-                SettingsRow(icon = { Icon(Icons.Filled.Storage, null) }, title = stringResource(R.string.import_reminders), onClick = { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) })
+                SettingsRow(icon = { StitchRowIcon(Icons.Filled.Download) }, title = stringResource(R.string.import_reminders), onClick = { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) })
             }
             Spacer(Modifier.height(20.dp))
         }
@@ -321,15 +352,19 @@ fun SettingsScreen(
     }
 }
 
+/** Stitch label-sm uppercase section header (on-surface colour). */
 @Composable
 private fun SectionTitle(text: String) {
     Text(
         text = text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = StitchText.labelSm,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = 4.dp)
     )
 }
+
+private fun Modifier.scaleCompat(scale: Float): Modifier =
+    graphicsLayer { scaleX = scale; scaleY = scale }
 
 @Composable
 private fun <T> GlassChoice(
@@ -419,14 +454,26 @@ private fun GlassRow(
 }
 
 @Composable
-private fun settingsAccent(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFC5ADFF) else Color(0xFF7253BF)
+private fun settingsAccent(): Color = MaterialTheme.colorScheme.primary
 
+/** Stitch list row leading icon: 18px, primary tint. */
+@Composable
+private fun StitchRowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(18.dp)
+    )
+}
+
+/** Stitch list card: grouped rows inside one glass card (rounded-lg, divided). */
 @Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .unifiedSurface(cornerRadius = 28.dp, shadowElevation = 6.dp)
+            .unifiedSurface(cornerRadius = 24.dp, shadowElevation = 12.dp)
             .padding(vertical = 4.dp),
         content = content
     )
@@ -435,11 +482,12 @@ private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun GroupDivider() {
     androidx.compose.foundation.layout.Spacer(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
     )
 }
 
+/** Stitch list-leading-icon row: 40px secondary-container icon, two-line text, chevron. */
 @Composable
 private fun SettingsRow(
     icon: @Composable () -> Unit,
@@ -453,20 +501,28 @@ private fun SettingsRow(
             .fillMaxWidth()
             .livingPress(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+            Modifier.size(40.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.70f))
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f), CircleShape),
             contentAlignment = Alignment.Center
-        ) { icon() }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            if (value != null) Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ) {
+            icon()
         }
-        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = StitchText.bodyLg, color = MaterialTheme.colorScheme.onSurface)
+            if (value != null) Text(value, style = StitchText.labelMd, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 

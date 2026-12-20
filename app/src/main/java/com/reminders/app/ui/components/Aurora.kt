@@ -11,8 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -22,12 +20,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.reminders.app.ui.theme.OrbCoral
-import com.reminders.app.ui.theme.OrbLavender
-import com.reminders.app.ui.theme.OrbPink
-import com.reminders.app.ui.theme.OrbViolet
+import com.reminders.app.ui.theme.StitchDark
+import com.reminders.app.ui.theme.StitchLight
+import kotlin.math.max
+import kotlin.math.sqrt
 
 /** Shared spring presets for the Fluid Motion language (no artificial FPS cap). */
 object Motion {
@@ -39,6 +36,9 @@ object Motion {
 /**
  * Drift phases of the four luminous orbs. Shared through composition so that the
  * Liquid Glass backdrop clone animates in exact sync with the real backdrop.
+ *
+ * Kept for API compatibility; the Stitch design uses a static ambient mesh, so
+ * the orbs are no longer drawn (see [StitchAmbientMesh]).
  */
 class AuroraDrift(
     val d1: State<Float>,
@@ -49,78 +49,74 @@ class AuroraDrift(
 
 val LocalAuroraDrift = staticCompositionLocalOf<AuroraDrift?> { null }
 
-/** One luminous orb: soft radial glow drifting slowly across the backdrop. */
-@Composable
-private fun Orb(
-    sizePx: Float,
-    cxPx: Float,
-    cyPx: Float,
+/**
+ * One CSS radial-gradient layer of the Stitch ambient backdrop:
+ * `radial-gradient(circle at X% Y%, color 0%, transparent stop%)`.
+ * The gradient ray of a CSS circle ending at the farthest corner has radius =
+ * distance from the centre to the farthest corner; the colour stop marks where
+ * the fade to transparent completes.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.stitchAmbientLayer(
+    widthPx: Float,
+    heightPx: Float,
+    cxFraction: Float,
+    cyFraction: Float,
     color: Color,
-    alpha: Float,
-    drift: Float,
-    driftPx: Float
+    stopFraction: Float
 ) {
-    val size = sizePx.toInt().coerceAtLeast(1)
-    Box(
-        modifier = Modifier
-            .size(size.dp)
-            .offset {
-                IntOffset(
-                    (cxPx + drift * driftPx - sizePx / 2f).toInt(),
-                    (cyPx - drift * driftPx * 0.6f - sizePx / 2f).toInt()
-                )
-            }
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * 0.30f), Color.Transparent),
-                    center = Offset.Unspecified,
-                    radius = sizePx / 2f
-                )
-            )
+    val cx = widthPx * cxFraction
+    val cy = heightPx * cyFraction
+    val farthest = sqrt(
+        max(cx, widthPx - cx).pow2() + max(cy, heightPx - cy).pow2()
+    )
+    drawRect(
+        Brush.radialGradient(
+            colors = listOf(color, Color.Transparent),
+            center = Offset(cx, cy),
+            radius = farthest * stopFraction
+        )
     )
 }
 
+private fun Float.pow2(): Float = this * this
+
 /**
- * The living ColorOS 17 backdrop: deep violet gradient plus four slowly drifting
- * luminous orbs. Animations run on the display refresh rate — up to 120 Hz.
+ * The Google Stitch ambient backdrop: a base colour plus five soft radial
+ * gradients (indigo / sky / violet / pink / pearl in light; indigo / sky /
+ * violet / fuchsia / ink in dark). Static, exactly as in the Stitch export.
  */
 @Composable
-fun AuroraLayer(modifier: Modifier = Modifier) {
+fun StitchAmbientMesh(modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val drift = LocalAuroraDrift.current
-    val d1 = drift?.d1?.value ?: 0f
-    val d2 = drift?.d2?.value ?: 0f
-    val d3 = drift?.d3?.value ?: 0f
-    val d4 = drift?.d4?.value ?: 0f
-
-    val base = MaterialTheme.colorScheme.background
-    val orbAlpha = if (dark) 0.08f else 0.06f
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        base,
-                        androidx.compose.ui.graphics.lerp(base, OrbViolet, if (dark) 0.035f else 0.018f),
-                        androidx.compose.ui.graphics.lerp(base, OrbLavender, if (dark) 0.025f else 0.035f)
-                    )
-                )
-            )
-    ) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
-        val driftPx = w * 0.10f
-
-        Orb(w * 0.95f, w * 0.85f, h * 0.08f, OrbViolet, orbAlpha, d1, driftPx)
-        Orb(w * 0.70f, w * 0.05f, h * 0.38f, OrbCoral, orbAlpha * 0.55f, d2, driftPx)
-        Orb(w * 1.10f, w * 0.45f, h * 1.02f, OrbLavender, orbAlpha * 0.80f, d3, driftPx)
-        Orb(w * 0.50f, w * 0.10f, h * 0.02f, OrbPink, orbAlpha * 0.45f, d4, driftPx)
+        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(color = if (dark) StitchDark.ambientBase else StitchLight.ambientBase)
+            if (dark) {
+                stitchAmbientLayer(w, h, 0.14f, 0.14f, StitchDark.ambientIndigo, 0.46f)
+                stitchAmbientLayer(w, h, 0.86f, 0.20f, StitchDark.ambientSky, 0.46f)
+                stitchAmbientLayer(w, h, 0.76f, 0.74f, StitchDark.ambientViolet, 0.50f)
+                stitchAmbientLayer(w, h, 0.20f, 0.82f, StitchDark.ambientFuchsia, 0.48f)
+                stitchAmbientLayer(w, h, 0.50f, 0.45f, StitchDark.ambientInk, 0.65f)
+            } else {
+                stitchAmbientLayer(w, h, 0.12f, 0.14f, StitchLight.ambientIndigo, 0.45f)
+                stitchAmbientLayer(w, h, 0.88f, 0.18f, StitchLight.ambientSky, 0.46f)
+                stitchAmbientLayer(w, h, 0.78f, 0.72f, StitchLight.ambientViolet, 0.50f)
+                stitchAmbientLayer(w, h, 0.20f, 0.82f, StitchLight.ambientPink, 0.48f)
+                stitchAmbientLayer(w, h, 0.50f, 0.45f, StitchLight.ambientPearl, 0.65f)
+            }
+        }
     }
 }
 
-/** Screen-level backdrop: provides the shared drift phases and draws the layer. */
+/** Backwards-compatible alias: the Stitch ambient mesh is the app backdrop now. */
+@Composable
+fun AuroraLayer(modifier: Modifier = Modifier) {
+    StitchAmbientMesh(modifier)
+}
+
+/** Screen-level backdrop: keeps the shared drift phases (API compatibility). */
 @Composable
 fun AuroraBackground(modifier: Modifier = Modifier) {
     val transition: InfiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "aurora")
@@ -146,6 +142,6 @@ fun AuroraBackground(modifier: Modifier = Modifier) {
     )
     val drift = androidx.compose.runtime.remember(s1, s2, s3, s4) { AuroraDrift(s1, s2, s3, s4) }
     androidx.compose.runtime.CompositionLocalProvider(LocalAuroraDrift provides drift) {
-        AuroraLayer(modifier)
+        StitchAmbientMesh(modifier)
     }
 }

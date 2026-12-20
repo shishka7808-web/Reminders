@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.collectAsState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 object Routes {
     const val MAIN = "main"
@@ -96,7 +98,11 @@ fun AppRoot(
             uriString = backgroundUri,
             backdropBlurRadius = if (showCreateSheet) 18f else 0f
         ) {
+        // Haze 2: the NavHost content is the blur source for the floating dock,
+        // giving it a live hardware backdrop blur while the list scrolls.
+        val hazeState = rememberHazeState()
         Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
             NavHost(
                 navController = navController,
                 startDestination = Routes.MAIN,
@@ -135,7 +141,9 @@ fun AppRoot(
                 )
             }
             }
+            }
             LiquidBottomNavigation(
+                hazeState = hazeState,
                 selected = if (backStackEntry?.destination?.route == Routes.SETTINGS) "settings" else "main",
                 onHome = { navController.navigate(Routes.MAIN) { popUpTo(Routes.MAIN) { inclusive = false } } },
                 onAdd = {

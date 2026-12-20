@@ -4,14 +4,24 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Haze 2 artifacts are compiled with Kotlin 2.4 (metadata 2.4.0) while
+// AGP 9.5.3 bundles the KGP 2.2.10 compiler (reads up to 2.3.0). The
+// metadata format is stable within the 2.x line, so skip the version gate
+// instead of dragging the whole toolchain to a newer Kotlin.
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
+    }
+}
+
 // Single source of truth for the app version: drives versionName, the launcher
 // label ("Напоминания X.Y") and the staged APK file name (Reminders_X.Y.apk).
-val appVersionName = "1.1"
-val appVersionCode = 2
+val appVersionName = "1.2"
+val appVersionCode = 3
 
 android {
     namespace = "com.reminders.app"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.reminders.app"
@@ -91,6 +101,11 @@ dependencies {
     implementation(libs.androidx.glance.material3)
 
     implementation(libs.kotlinx.coroutines.android)
+
+    // Haze 2 — hardware backdrop blur for the Liquid Glass surfaces.
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
+    implementation(libs.haze.blur.materials)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

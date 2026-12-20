@@ -100,6 +100,7 @@ import com.reminders.app.ui.components.glassSheenBrush
 import com.reminders.app.ui.components.livingPress
 import com.reminders.app.ui.glass.LiquidGlassBox
 import com.reminders.app.ui.theme.StarGold
+import com.reminders.app.ui.theme.StitchText
 import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -140,10 +141,10 @@ fun MainScreen(
                     .weight(1f)
                     .navigationBarsPadding(),
                 contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = 20.dp,
+                    end = 20.dp,
                     top = 4.dp,
-                    bottom = 120.dp
+                    bottom = 112.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -172,7 +173,7 @@ fun MainScreen(
 
                 // ---- Completed section ----
                 item(key = "completed_header") {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(24.dp))
                     SectionHeader(
                         text = stringResource(R.string.section_completed),
                         count = completed.size,
@@ -307,8 +308,8 @@ private fun Banner(
         LiquidGlassBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            cornerRadius = 16.dp,
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+            cornerRadius = 24.dp,
             spec = 0.4f
         ) {
             Row(
@@ -331,47 +332,20 @@ private fun Banner(
     }
 }
 
+/** Stitch home header: a single display-lg-mobile title over the ambient backdrop. */
 @Composable
 private fun Header(count: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 8.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val title = stringResource(R.string.reminders_title)
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            if (count > 0) {
-                Text(
-                    text = stringResource(R.string.section_active),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        AnimatedVisibility(
-            visible = count > 0,
-            enter = scaleIn(Motion.bouncy) + fadeIn(),
-            exit = fadeOut()
-        ) {
-            Box(
-                modifier = Modifier
-                    .glassPill()
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = "$count",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
+        Text(
+            text = stringResource(R.string.reminders_title),
+            style = StitchText.displayLgMobile,
+            color = MaterialTheme.colorScheme.onBackground
+        )
     }
 }
 
@@ -389,7 +363,7 @@ private fun SectionHeader(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.titleMedium,
+            style = StitchText.titleMd,
             color = MaterialTheme.colorScheme.onBackground
         )
         if (count > 0) {
@@ -431,18 +405,18 @@ private fun SectionHeader(
 private fun SectionEmpty(text: String) {
     LiquidGlassBox(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
+        cornerRadius = 24.dp,
         spec = 0.35f
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 20.dp),
+                .padding(horizontal = 16.dp, vertical = 24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodyMedium,
+                style = StitchText.bodyMd,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -514,7 +488,7 @@ private fun ReminderRow(
                     )
                 }
         ) {
-            // Real liquid glass backdrop for the row (refracts the living aurora).
+            // Stitch card-elevated material for the row.
             LiquidGlassBox(
                 modifier = Modifier
                     .matchParentSize()
@@ -522,7 +496,7 @@ private fun ReminderRow(
                         alpha = rowAlpha
                         translationX = animatedOffset
                     },
-                cornerRadius = 16.dp
+                cornerRadius = 24.dp
             ) { }
 
             // Swipe background hint (check icon for completion).
@@ -550,7 +524,7 @@ private fun ReminderRow(
                         alpha = rowAlpha
                         translationX = animatedOffset
                     }
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
             CompletionCircle(
@@ -572,8 +546,7 @@ private fun ReminderRow(
             ) {
                 Text(
                     text = reminder.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = StitchText.titleMd,
                     color = MaterialTheme.colorScheme.onSurface,
                     textDecoration = strike,
                     maxLines = 1
@@ -585,9 +558,8 @@ private fun ReminderRow(
                         Locale.getDefault(),
                         ZoneId.systemDefault()
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = StitchText.bodyMd,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
                     maxLines = 1
                 )
             }
@@ -614,7 +586,7 @@ private fun ReminderRow(
                 Icon(
                     imageVector = if (reminder.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                     contentDescription = stringResource(R.string.favorite),
-                    tint = if (reminder.isFavorite) StarGold else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (reminder.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -679,7 +651,7 @@ private fun CompletedRow(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { translationX = animatedOffset },
-            cornerRadius = 16.dp
+            cornerRadius = 24.dp
             ) { }
 
         // Swipe background hint (trash icon).
@@ -725,8 +697,7 @@ private fun CompletedRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
+                    style = StitchText.titleMd,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     textDecoration = TextDecoration.LineThrough,
                     maxLines = 1
@@ -738,9 +709,8 @@ private fun CompletedRow(
                         Locale.getDefault(),
                         ZoneId.systemDefault()
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = StitchText.bodyMd,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
                     maxLines = 1
                 )
             }
@@ -749,7 +719,7 @@ private fun CompletedRow(
                 Icon(
                     imageVector = Icons.Filled.Star,
                     contentDescription = null,
-                    tint = StarGold,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
             }
