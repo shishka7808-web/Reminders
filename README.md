@@ -1,0 +1,2 @@
+Eng - "Reminders" mobile app. A simple application with straightforward functionality. It was developed in response to the fact that the Google Play Store lacks a truly convenient, simple, and clutter-free reminders app.
+Rus - Мобильное приложение "Напоминания". Простое приложение с простым функционалом. Приложение разработано в ответ тому, что в Google Play нет действительно удобного, простого и без мусора приложения для напоминаний. 
