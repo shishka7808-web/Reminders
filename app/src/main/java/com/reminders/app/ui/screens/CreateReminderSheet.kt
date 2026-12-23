@@ -1,5 +1,7 @@
 package com.reminders.app.ui.screens
 
+import com.reminders.app.ui.appLocale
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -271,13 +273,13 @@ fun CreateReminderSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 GlassPickerRow(
                     label = stringResource(R.string.label_date),
-                    value = formatDate(triggerDate),
+                    value = formatDate(triggerDate, appLocale()),
                     onClick = { showDatePicker = true },
                     modifier = Modifier.weight(1f)
                 )
                 GlassPickerRow(
                     label = stringResource(R.string.label_time),
-                    value = formatTime(triggerTime),
+                    value = formatTime(triggerTime, appLocale()),
                     onClick = { showTimePicker = true },
                     modifier = Modifier.weight(1f)
                 )
@@ -298,7 +300,7 @@ fun CreateReminderSheet(
                     )
                     if (state.repeatEnabled) {
                         Text(
-                            text = repeatIntervalLabel(state.repeatIntervalHours, Locale.getDefault()),
+                            text = repeatIntervalLabel(state.repeatIntervalHours, appLocale()),
                             style = StitchText.bodyMd,
                             color = accent
                         )
@@ -331,7 +333,7 @@ fun CreateReminderSheet(
                     colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, activeTickColor = Color.White.copy(alpha = 0.6f))
                 )
                 Text(
-                    text = repeatIntervalLabel(state.repeatIntervalHours, Locale.getDefault()),
+                    text = repeatIntervalLabel(state.repeatIntervalHours, appLocale()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -477,8 +479,8 @@ private fun resolveError(key: String): String = when (key) {
     else -> key
 }
 
-private fun formatDate(date: LocalDate): String =
-    date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
+private fun formatDate(date: LocalDate, locale: Locale): String =
+    date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", locale))
 
-private fun formatTime(time: LocalTime): String =
-    time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()))
+private fun formatTime(time: LocalTime, locale: Locale): String =
+    time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", locale))

@@ -1,5 +1,7 @@
 package com.reminders.app.ui.screens
 
+import com.reminders.app.ui.appLocale
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -555,7 +557,7 @@ private fun ReminderRow(
                 Text(
                     text = ReminderFormatter.formatDetails(
                         reminder,
-                        Locale.getDefault(),
+                        appLocale(),
                         ZoneId.systemDefault()
                     ),
                     style = StitchText.bodyMd,
@@ -706,7 +708,7 @@ private fun CompletedRow(
                 Text(
                     text = ReminderFormatter.formatDateTime(
                         item.triggerAtEpoch,
-                        Locale.getDefault(),
+                        appLocale(),
                         ZoneId.systemDefault()
                     ),
                     style = StitchText.bodyMd,

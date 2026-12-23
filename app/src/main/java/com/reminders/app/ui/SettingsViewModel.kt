@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.reminders.app.RemindersApplication
 import com.reminders.app.alarm.ReminderScheduler
 import com.reminders.app.backup.BackupManager
+import com.reminders.app.backup.BackupStore
 import com.reminders.app.data.AppLanguage
 import com.reminders.app.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,9 @@ class SettingsViewModel(
         val theme: ThemeMode = ThemeMode.SYSTEM,
         val soundUri: String = "",
         val backgroundUri: String = "",
-        val message: String? = null
+        val message: String? = null,
+        val exportPath: String? = null,
+        val exporting: Boolean = false
     )
 
     private val _state = mutableStateOf(UiState())
@@ -46,10 +49,14 @@ class SettingsViewModel(
         }
     }
 
-    fun setLanguage(language: AppLanguage) {
+    /** Persists the language first and invokes [onPersisted] only after the
+     * write is committed, so a locale-driven activity recreate can never read
+     * a stale value and revert the user's choice. */
+    fun setLanguage(language: AppLanguage, onPersisted: (() -> Unit)? = null) {
         viewModelScope.launch {
             app.settingsRepository.setLanguage(language)
             app.refreshWidget()
+            onPersisted?.invoke()
         }
     }
 
@@ -70,16 +77,20 @@ class SettingsViewModel(
         viewModelScope.launch { app.settingsRepository.setBackgroundUri(uri) }
     }
 
-    fun export(context: Context) {
+    fun export() {
+        if (_state.value.exporting || _state.value.exportPath != null) return
+        _state.value = _state.value.copy(exporting = true, message = null)
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     val reminders = app.reminderRepository.getAll()
-                    BackupManager.exportToDownloads(app, reminders)
+                    BackupStore.save(app, reminders, automatic = false)
                 }
             }
             _state.value = _state.value.copy(
-                message = if (result.isSuccess) "export_success" else "export_failed"
+                exporting = false,
+                message = if (result.isFailure) "export_failed" else null,
+                exportPath = result.getOrNull()
             )
         }
     }
@@ -120,6 +131,8 @@ class SettingsViewModel(
     fun clearMessage() {
         _state.value = _state.value.copy(message = null)
     }
+
+    fun clearExportPath() { _state.value = _state.value.copy(exportPath = null) }
 }
 
 class SettingsViewModelFactory(private val app: RemindersApplication) : ViewModelProvider.Factory {
@@ -127,3 +140,4 @@ class SettingsViewModelFactory(private val app: RemindersApplication) : ViewMode
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
         SettingsViewModel(app) as T
 }
+

@@ -1,5 +1,7 @@
 package com.reminders.app.widget
 
+import com.reminders.app.ui.contextAppLocale
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -121,10 +123,10 @@ class RemindersListFactory(private val context: Context) : RemoteViewsService.Re
     private fun formatDetails(reminder: Reminder): String {
         val zone = ZoneId.systemDefault()
         val dt = Instant.ofEpochMilli(reminder.triggerAtEpoch).atZone(zone)
-        val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
-        val timeFmt = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+        val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(contextAppLocale(context))
+        val timeFmt = DateTimeFormatter.ofPattern("HH:mm", contextAppLocale(context))
         val repeat = if (reminder.repeats) {
-            " · " + repeatIntervalLabel(reminder.repeatIntervalHours, Locale.getDefault())
+            " · " + repeatIntervalLabel(reminder.repeatIntervalHours, contextAppLocale(context))
         } else ""
         return "${dt.format(dateFmt)} · ${dt.format(timeFmt)}$repeat"
     }

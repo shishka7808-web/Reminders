@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import com.reminders.app.alarm.NotificationHelper
+import com.reminders.app.backup.AutomaticBackupScheduler
 import com.reminders.app.data.ReminderRepository
 import com.reminders.app.data.SettingsRepository
 import com.reminders.app.data.db.RemindersDatabase
@@ -46,6 +47,7 @@ class RemindersApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         NotificationHelper(this).createChannel()
+        AutomaticBackupScheduler.schedule(this)
     }
 
     /** Updates all instances of the app widget. Safe to call from any thread. */

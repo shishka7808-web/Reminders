@@ -70,7 +70,8 @@
     <string name="section_data">Data</string>
     <string name="export_reminders">Export reminders</string>
     <string name="import_reminders">Import reminders</string>
-    <string name="export_success">File saved to Downloads</string>
+    <string name="export_ok">OK</string>
+    <string name="export_success_title">Export completed</string>
     <string name="export_failed">Export failed</string>
     <string name="import_success">Reminders imported</string>
     <string name="import_failed">Import failed</string>

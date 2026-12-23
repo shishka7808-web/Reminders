@@ -73,7 +73,8 @@
     <string name="section_data">Данные</string>
     <string name="export_reminders">Экспорт напоминаний</string>
     <string name="import_reminders">Импорт напоминаний</string>
-    <string name="export_success">Файл сохранён в «Загрузки»</string>
+    <string name="export_ok">Ок</string>
+    <string name="export_success_title">Экспорт успешно завершён</string>
     <string name="export_failed">Не удалось выполнить экспорт</string>
     <string name="import_success">Напоминания импортированы</string>
     <string name="import_failed">Не удалось импортировать файл</string>

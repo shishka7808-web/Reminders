@@ -1,7 +1,7 @@
 package com.reminders.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,15 +10,11 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
@@ -33,9 +29,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import com.reminders.app.ui.theme.isStitchDarkTheme
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -43,26 +40,40 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
- * Google Stitch floating Liquid Glass navigation dock.
+ * Floating glass navigation dock — visual recreation of the Figma Make reference
+ * «Стеклянные напоминания» (dock tokens taken from its export).
  *
- * CSS reference:
- *  - .liquid-glass-dock      blur 32px saturate 200%; 180° gradient
- *                            light α .56→.28, dark α .15→.05; border α .88/.28;
- *                            shadow 0 18px 40px -8px + violet glow.
- *  - .liquid-glass-pill-active  light: 180° white α .86 → #E5DEFF α .72;
- *                            dark: rgba(200,191,255,.30) → rgba(91,63,217,.34),
- *                            border α .34.
- *  - Buttons: 48px circles, gap 8px, container padding 4px, active:scale-95.
+ * Reference dock spec (Figma Make export, `--dock-*` tokens + `<nav>` markup):
+ *  - shape: one full-width pill (rounded-full) with 16px side insets, 5px inner
+ *        padding and a 1px rim (--rim: #ffffffca light / #eee2ff4a dark);
+ *  - fill: --dock-fill = a radial sheen at 38% 0% over a 168° vertical gradient
+ *        (#fffc → #f7f3ff68 → #fffc light, #473950ed → #32233fd4 → #473052eb
+ *        dark) behind a small backdrop blur + saturation boost;
+ *  - shadow: --dock-shadow = inset specular top/bottom + a soft violet-tinted
+ *        ambient drop shadow (0 2px 7px #27173b18, 0 14px 32px #3d2b5c37);
+ *  - cells: three equal destinations, icon-only (no labels); the active cell sits
+ *        on a --selection wash (#633d9f19 light / #d7b1ff2b dark) with an inset
+ *        top highlight, its icon in the accent colour; inactive icons use the
+ *        full ink colour for contrast over scrolling content;
+ *  - motion: press scale 0.95 on the Stitch 120 ms state-change curve.
  *
- * When [hazeState] is provided (AppRoot wires it to the NavHost content marked
- * with `hazeSource`), the dock gets a live hardware backdrop blur (Haze 2)
- * instead of relying on the gradient alone — the real «liquid glass» effect.
+ * [hazeState] (wired by AppRoot to the NavHost content) gives the dock a live
+ * hardware backdrop blur, so the frosted look survives scrolling lists.
+ *
+ * Scope: this file owns the dock's appearance only — no navigation logic, routes,
+ * props or handlers are changed here.
  */
 private val dockBlurStyle = HazeBlurStyle {
-    blurRadius(24.dp)
+    blurRadius(18.dp)
     noiseFactor(0f)
-    backgroundColor(androidx.compose.ui.graphics.Color.Transparent)
+    backgroundColor(Color.Transparent)
 }
+
+/** Geometry of the dock, shared by the container and its cells. */
+private val dockCellWidth = 62.dp
+private val dockCellHeight = 50.dp
+private val dockInnerPadding = 5.dp
+private val dockCellGap = 4.dp
 
 @Composable
 fun LiquidBottomNavigation(
@@ -74,102 +85,177 @@ fun LiquidBottomNavigation(
     modifier: Modifier = Modifier
 ) {
     val dark = isStitchDarkTheme()
-    val shape = CircleShape // full pill for the whole dock
     val dockShape = RoundedCornerShape(9999.dp)
 
-    val dockBrush = Brush.verticalGradient(
-        colors = if (dark) {
-            listOf(Color.White.copy(alpha = 0.15f), Color.White.copy(alpha = 0.05f))
-        } else {
-            listOf(Color.White.copy(alpha = 0.56f), Color.White.copy(alpha = 0.28f))
-        }
-    )
-    val dockBorder = if (dark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.88f)
-    val dockShadow = if (dark) Color.Black.copy(alpha = 0.58f) else Color(0x2E1C1A23)
-    val dockGlow = if (dark) Color(0x385B3FD9) else Color(0x14431DC1)
-
-    Box(
-        modifier = modifier
-            .clip(dockShape)
-            .then(
-                if (hazeState != null) {
-                    Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = dockBlurStyle)
-                } else Modifier
+    // --dock-fill: translucent glass body. Kept sheerer than the Figma export so
+    // the scrolled content stays readable through the dock (true glassmorphism).
+    val dockBrush = if (dark) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0x994A3F5E),
+                Color(0x8C32233F),
+                Color(0x99473052)
             )
-            .background(dockBrush)
-            .border(1.dp, dockBorder, dockShape)
-            .padding(horizontal = 4.dp, vertical = 4.dp)
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.78f),
+                Color(0x8AE5DEFF),
+                Color.White.copy(alpha = 0.72f)
+            )
+        )
+    }
+    // --rim: 1px hairline that keeps the pill contour legible on any backdrop.
+    val dockBorder = if (dark) Color(0x4AEEE2FF) else Color(0xCAFFFFFF)
+    // --dock-shadow ambient colour: soft violet lift instead of pure black.
+    val dockShadow = if (dark) Color(0x990C0618) else Color(0x373D2B5C)
+    // Specular top edge (inset 0 1px 0 #fff7 / #f7e9ff72 in the reference).
+    val dockSheen = if (dark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.62f)
+
+    Box(modifier = modifier) {
+        Box(
+            Modifier
+                .shadow(
+                    elevation = 16.dp,
+                    shape = dockShape,
+                    clip = false,
+                    ambientColor = dockShadow,
+                    spotColor = dockShadow
+                )
+                .clip(dockShape)
+                .then(
+                    if (hazeState != null) {
+                        Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = dockBlurStyle)
+                    } else Modifier
+                )
+                .background(dockBrush)
+                .border(1.dp, dockBorder, dockShape)
         ) {
-            LiquidNavAction("main", selected, onHome, Icons.Filled.Home, Icons.Outlined.Home)
-            LiquidNavAction("add", selected, onAdd, Icons.Filled.Add, Icons.Outlined.Add)
-            LiquidNavAction("settings", selected, onSettings, Icons.Filled.Settings, Icons.Outlined.Settings)
+            // Inset specular highlight along the top rim (the reference's ::after
+            // inset shadow), faded out quickly so it reads as a glass bevel.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.linearGradient(
+                            0f to dockSheen,
+                            0.28f to Color.Transparent,
+                            1f to Color.Transparent,
+                            start = Offset.Zero,
+                            end = Offset.Infinite
+                        )
+                    )
+            )
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = dockInnerPadding,
+                    vertical = dockInnerPadding
+                ),
+                horizontalArrangement = Arrangement.spacedBy(dockCellGap),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DockCell(
+                    modifier = Modifier
+                        .size(width = dockCellWidth, height = dockCellHeight),
+                    selected = selected == "main",
+                    onClick = onHome,
+                    icon = Icons.Outlined.Home,
+                    iconSize = 22.dp
+                )
+                DockCell(
+                    modifier = Modifier
+                        .size(width = dockCellWidth, height = dockCellHeight),
+                    selected = false,
+                    onClick = onAdd,
+                    icon = Icons.Outlined.Add,
+                    iconSize = 26.dp,
+                    accent = true
+                )
+                DockCell(
+                    modifier = Modifier
+                        .size(width = dockCellWidth, height = dockCellHeight),
+                    selected = selected == "settings",
+                    onClick = onSettings,
+                    icon = Icons.Outlined.Settings,
+                    iconSize = 22.dp
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun RowScope.LiquidNavAction(
-    route: String,
-    selected: String,
+private fun DockCell(
+    modifier: Modifier = Modifier,
+    selected: Boolean,
     onClick: () -> Unit,
-    filledIcon: androidx.compose.ui.graphics.vector.ImageVector,
-    outlinedIcon: androidx.compose.ui.graphics.vector.ImageVector
+    icon: ImageVector,
+    iconSize: androidx.compose.ui.unit.Dp,
+    accent: Boolean = false
 ) {
     val dark = isStitchDarkTheme()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val selectedNow = route == selected
-    // Stitch active:scale-95 over the 120ms state-change curve.
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
-        animationSpec = androidx.compose.animation.core.tween(
-            durationMillis = 120,
+    // --selection wash fades in/out on the Stitch state-change curve.
+    val selectionAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = com.reminders.app.ui.theme.StitchMotion.StateChangeMs,
             easing = com.reminders.app.ui.theme.StitchMotion.StateChange
         ),
-        label = "liquid nav press"
+        label = "dock selection"
     )
-    val activeBrush = if (dark) {
-        Brush.verticalGradient(
-            listOf(Color(0x4DC8BFFF), Color(0x575B3FD9))
-        )
+    // active:scale-95 from the reference.
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.95f else 1f,
+        animationSpec = tween(
+            durationMillis = com.reminders.app.ui.theme.StitchMotion.StateChangeMs,
+            easing = com.reminders.app.ui.theme.StitchMotion.StateChange
+        ),
+        label = "dock press"
+    )
+    // Active and the persistent «+» action carry the accent colour; the remaining
+    // destinations use full ink so they stay high-contrast over scrolling content.
+    val tint = if (selected || accent) {
+        MaterialTheme.colorScheme.primary
     } else {
-        Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.86f), Color(0xB8E5DEFF))
-        )
+        MaterialTheme.colorScheme.onSurface
     }
-    val activeBorder = if (dark) Color.White.copy(alpha = 0.34f) else Color.Transparent
-    val activeShadow = if (dark) Color(0x595B3FD9) else Color(0x29431DC1)
+    val wash = if (dark) Color(0x2BD7B1FF) else Color(0x19633D9F)
+    val washAlpha = wash.alpha * selectionAlpha
 
     Box(
-        modifier = Modifier
-            .size(48.dp)
-            .scaleCompat(scale)
-            .clip(CircleShape)
-            .then(
-                if (selectedNow) {
-                    Modifier
-                        .background(activeBrush)
-                        .border(1.dp, activeBorder, CircleShape)
-                } else Modifier
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = if (selectedNow) filledIcon else outlinedIcon,
-            contentDescription = null,
-            tint = if (selectedNow) {
-                if (dark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-        )
+        if (washAlpha > 0.001f) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(CircleShape)
+                    .background(wash.copy(alpha = washAlpha))
+            )
+        }
+        Box(
+            Modifier
+                .matchParentSize()
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(iconSize)
+            )
+        }
     }
 }
-
-private fun Modifier.scaleCompat(scale: Float): Modifier =
-    graphicsLayer { scaleX = scale; scaleY = scale }

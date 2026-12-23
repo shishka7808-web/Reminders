@@ -1,15 +1,9 @@
 package com.reminders.app.backup
 
-import android.content.ContentValues
-import android.content.Context
-import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
 import com.reminders.app.data.Reminder
 import com.reminders.app.data.RepeatType
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 /**
  * Versioned JSON backup format.
@@ -24,7 +18,6 @@ import java.io.File
 object BackupManager {
 
     const val FORMAT_VERSION = 1
-    private const val FILE_PREFIX = "Reminders_Backup_"
 
     fun buildJson(reminders: List<Reminder>): String {
         val root = JSONObject()
@@ -101,41 +94,6 @@ object BackupManager {
             )
         }
         return result
-    }
-
-    /**
-     * Exports reminders as a JSON file into the system Downloads folder using
-     * MediaStore (no broad storage permission needed on API 29+).
-     * Returns the display name of the created file.
-     */
-    fun exportToDownloads(context: Context, reminders: List<Reminder>): String {
-        val json = buildJson(reminders)
-        val fileName = "$FILE_PREFIX${java.time.LocalDate.now()}.json"
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(MediaStore.Downloads.MIME_TYPE, "application/json")
-                put(MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val resolver = context.contentResolver
-            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-            val uri = resolver.insert(collection, values)
-                ?: throw IllegalStateException("Failed to create Downloads entry")
-            resolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-                ?: throw IllegalStateException("Failed to open output stream")
-            values.clear()
-            values.put(MediaStore.Downloads.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-        } else {
-            @Suppress("DEPRECATION")
-            val dir = android.os.Environment.getExternalStoragePublicDirectory(
-                android.os.Environment.DIRECTORY_DOWNLOADS
-            )
-            val file = File(dir, fileName)
-            file.writeText(json, Charsets.UTF_8)
-        }
-        return fileName
     }
 
     class BackupParseException(message: String) : Exception(message)

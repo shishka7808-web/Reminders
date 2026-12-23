@@ -3,7 +3,10 @@ package com.reminders.app
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.app.LocaleManager
 import android.content.pm.PackageManager
+import android.os.LocaleList
+import com.reminders.app.alarm.NotificationHelper
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,7 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import androidx.core.os.LocaleListCompat
 import com.reminders.app.alarm.ReminderScheduler
 import com.reminders.app.data.AppLanguage
 import com.reminders.app.data.ThemeMode
@@ -109,13 +111,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyLocale(language: AppLanguage) {
-        AppCompatDelegate.setApplicationLocales(
-            when (language) {
-                AppLanguage.RUSSIAN -> LocaleListCompat.forLanguageTags("ru")
-                AppLanguage.ENGLISH -> LocaleListCompat.forLanguageTags("en")
-                AppLanguage.SYSTEM -> LocaleListCompat.getEmptyLocaleList()
-            }
-        )
+        // Platform per-app locales (API 33+; minSdk here is 34): persisted
+        // system-wide and applied to every component of the app. AppCompat's
+        // setApplicationLocales only reaches AppCompat activities, and this app
+        // uses a plain ComponentActivity with a platform theme.
+        val locales = when (language) {
+            AppLanguage.RUSSIAN -> LocaleList.forLanguageTags("ru")
+            AppLanguage.ENGLISH -> LocaleList.forLanguageTags("en")
+            AppLanguage.SYSTEM -> LocaleList()
+        }
+        getSystemService(LocaleManager::class.java).setApplicationLocales(locales)
+        // Channel name/description and widget text follow the new locale.
+        NotificationHelper(this).createChannel()
+        app.refreshWidget()
     }
 
     private fun applyPersistedTheme() {

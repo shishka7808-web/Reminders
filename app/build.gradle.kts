@@ -16,8 +16,8 @@ kotlin {
 
 // Single source of truth for the app version: drives versionName, the launcher
 // label ("Напоминания X.Y") and the staged APK file name (Reminders_X.Y.apk).
-val appVersionName = "1.2"
-val appVersionCode = 3
+val appVersionName = "1.3"
+val appVersionCode = 4
 
 android {
     namespace = "com.reminders.app"
@@ -81,6 +81,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.process)
+    implementation("androidx.work:work-runtime:2.10.2")
     implementation(libs.androidx.activity.compose)
 
     implementation(platform(libs.androidx.compose.bom))

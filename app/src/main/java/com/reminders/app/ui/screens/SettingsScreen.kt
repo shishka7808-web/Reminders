@@ -51,6 +51,9 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +91,7 @@ import com.reminders.app.ui.components.stitchGlassTile
 import com.reminders.app.ui.theme.StitchText
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     app: RemindersApplication,
@@ -104,6 +108,7 @@ fun SettingsScreen(
     var showImportDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var exportPath by remember { mutableStateOf<String?>(null) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     val backgroundLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -141,6 +146,7 @@ fun SettingsScreen(
 
     // Resolve the message key to a localized string in composable scope.
     val currentMessage = state.message?.let { resolveMessage(it) }
+    LaunchedEffect(state.exportPath) { if (state.exportPath != null) exportPath = state.exportPath }
 
     // Show message as snackbar
     LaunchedEffect(currentMessage) {
@@ -208,6 +214,7 @@ fun SettingsScreen(
             // Language
             SectionTitle(stringResource(R.string.section_appearance))
             SettingsGroup {
+                Box {
                 SettingsRow(
                     icon = { StitchRowIcon(Icons.Filled.Language) },
                     title = stringResource(R.string.section_language),
@@ -216,9 +223,18 @@ fun SettingsScreen(
                         AppLanguage.ENGLISH -> stringResource(R.string.language_en)
                         AppLanguage.SYSTEM -> stringResource(R.string.theme_system)
                     },
-                    onClick = { showLanguageDialog = true }
+                    onClick = { showLanguageDialog = !showLanguageDialog }
                 )
+                if (showLanguageDialog) ChoiceGlassMenu(
+                    title = stringResource(R.string.section_language),
+                    options = listOf(AppLanguage.RUSSIAN to stringResource(R.string.language_ru), AppLanguage.ENGLISH to stringResource(R.string.language_en), AppLanguage.SYSTEM to stringResource(R.string.theme_system)),
+                    selected = state.language,
+                    onSelect = { viewModel.setLanguage(it) { onLanguageChanged(it) }; showLanguageDialog = false },
+                    onDismiss = { showLanguageDialog = false }
+                )
+                }
                 GroupDivider()
+                Box {
                 SettingsRow(
                     icon = { StitchRowIcon(Icons.Filled.Palette) },
                     title = stringResource(R.string.section_theme),
@@ -227,8 +243,16 @@ fun SettingsScreen(
                         ThemeMode.DARK -> stringResource(R.string.theme_dark)
                         ThemeMode.SYSTEM -> stringResource(R.string.theme_system)
                     },
-                    onClick = { showThemeDialog = true }
+                    onClick = { showThemeDialog = !showThemeDialog }
                 )
+                if (showThemeDialog) ChoiceGlassMenu(
+                    title = stringResource(R.string.section_theme),
+                    options = listOf(ThemeMode.LIGHT to stringResource(R.string.theme_light), ThemeMode.DARK to stringResource(R.string.theme_dark), ThemeMode.SYSTEM to stringResource(R.string.theme_system)),
+                    selected = state.theme,
+                    onSelect = { viewModel.setTheme(it); onThemeChanged(it); showThemeDialog = false },
+                    onDismiss = { showThemeDialog = false }
+                )
+                }
                 GroupDivider()
                 SettingsRow(
                     icon = { StitchRowIcon(Icons.Filled.Image) },
@@ -291,7 +315,7 @@ fun SettingsScreen(
             // Data
             SectionTitle(stringResource(R.string.section_data))
             SettingsGroup {
-                SettingsRow(icon = { StitchRowIcon(Icons.Filled.UploadFile) }, title = stringResource(R.string.export_reminders), onClick = { viewModel.export(context) })
+                SettingsRow(icon = { StitchRowIcon(Icons.Filled.UploadFile) }, title = stringResource(R.string.export_reminders), onClick = { viewModel.export() })
                 GroupDivider()
                 SettingsRow(icon = { StitchRowIcon(Icons.Filled.Download) }, title = stringResource(R.string.import_reminders), onClick = { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) })
             }
@@ -299,6 +323,20 @@ fun SettingsScreen(
         }
 
         SnackbarHost(snackbarHostState)
+        }
+    }
+
+    if (exportPath != null) {
+        androidx.compose.material3.BasicAlertDialog(onDismissRequest = { exportPath = null }) {
+            Box(Modifier.unifiedSurface(cornerRadius = 28.dp, shadowElevation = 18.dp).padding(24.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.export_success_title), style = StitchText.headlineMd, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(10.dp))
+                    Text(exportPath!!, style = StitchText.bodyMd, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(18.dp))
+                    TextButton(onClick = { exportPath = null }) { Text(stringResource(R.string.ok), color = settingsAccent()) }
+                }
+            }
         }
     }
 
@@ -324,32 +362,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showLanguageDialog) {
-        ChoiceGlassDialog(
-            title = stringResource(R.string.section_language),
-            options = listOf(
-                AppLanguage.RUSSIAN to stringResource(R.string.language_ru),
-                AppLanguage.ENGLISH to stringResource(R.string.language_en),
-                AppLanguage.SYSTEM to stringResource(R.string.theme_system)
-            ),
-            selected = state.language,
-            onSelect = { viewModel.setLanguage(it); onLanguageChanged(it); showLanguageDialog = false },
-            onDismiss = { showLanguageDialog = false }
-        )
-    }
-    if (showThemeDialog) {
-        ChoiceGlassDialog(
-            title = stringResource(R.string.section_theme),
-            options = listOf(
-                ThemeMode.LIGHT to stringResource(R.string.theme_light),
-                ThemeMode.DARK to stringResource(R.string.theme_dark),
-                ThemeMode.SYSTEM to stringResource(R.string.theme_system)
-            ),
-            selected = state.theme,
-            onSelect = { viewModel.setTheme(it); onThemeChanged(it); showThemeDialog = false },
-            onDismiss = { showThemeDialog = false }
-        )
-    }
 }
 
 /** Stitch label-sm uppercase section header (on-surface colour). */
@@ -527,44 +539,29 @@ private fun SettingsRow(
 }
 
 @Composable
-private fun <T> ChoiceGlassDialog(
-    title: String,
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit
+private fun <T> ChoiceGlassMenu(
+    title: String, options: List<Pair<T, String>>, selected: T,
+    onSelect: (T) -> Unit, onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(30.dp),
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                options.forEach { (value, label) ->
-                    val selectedColor = if (value == selected) settingsAccent().copy(alpha = 0.14f) else Color.Transparent
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(selectedColor)
-                            .clickable { onSelect(value) }.padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = value == selected, onClick = { onSelect(value) }, colors = RadioButtonDefaults.colors(selectedColor = settingsAccent()))
-                        Spacer(Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-    )
+    DropdownMenu(expanded = true, onDismissRequest = onDismiss,
+        modifier = Modifier.unifiedSurface(cornerRadius = 22.dp, shadowElevation = 14.dp).padding(6.dp)) {
+        Text(title, style = StitchText.labelSm, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+        options.forEach { (value, label) ->
+            val selectedColor = if (value == selected) settingsAccent().copy(alpha = 0.16f) else Color.Transparent
+            DropdownMenuItem(text = { Text(label, color = MaterialTheme.colorScheme.onSurface) },
+                leadingIcon = { RadioButton(selected = value == selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = settingsAccent())) },
+                onClick = { onSelect(value); onDismiss() },
+                modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(selectedColor))
+        }
+    }
 }
-
 @Composable
 private fun resolveMessage(key: String): String = when (key) {
-    "export_success" -> stringResource(R.string.export_success)
     "export_failed" -> stringResource(R.string.export_failed)
     "import_success" -> stringResource(R.string.import_success)
     "import_failed" -> stringResource(R.string.import_failed)
     "import_invalid" -> stringResource(R.string.import_invalid)
     else -> key
 }
+
