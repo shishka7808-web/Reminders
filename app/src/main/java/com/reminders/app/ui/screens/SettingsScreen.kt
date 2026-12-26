@@ -42,6 +42,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.Language
@@ -88,6 +89,7 @@ import com.reminders.app.ui.SettingsViewModelFactory
 import com.reminders.app.ui.components.unifiedSurface
 import com.reminders.app.ui.components.livingPress
 import com.reminders.app.ui.components.stitchGlassTile
+import com.reminders.app.ui.components.StitchToggle
 import com.reminders.app.ui.theme.StitchText
 import kotlinx.coroutines.launch
 
@@ -158,13 +160,14 @@ fun SettingsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-        // Top bar: Stitch glass-tile back button + headline-lg title.
-        Row(
+        // Top bar: Stitch glass-tile back button (left) with the headline-lg
+        // title strictly centred horizontally.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            contentAlignment = Alignment.Center
         ) {
             val backInteraction = remember { MutableInteractionSource() }
             val backPressed by backInteraction.collectIsPressedAsState()
@@ -178,6 +181,7 @@ fun SettingsScreen(
             )
             Box(
                 modifier = Modifier
+                    .align(Alignment.CenterStart)
                     .size(40.dp)
                     .scaleCompat(backScale)
                     .stitchGlassTile(cornerRadius = 9999.dp)
@@ -195,7 +199,6 @@ fun SettingsScreen(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Spacer(Modifier.width(16.dp))
             Text(
                 text = stringResource(R.string.settings_title),
                 style = StitchText.headlineLg,
@@ -279,6 +282,13 @@ fun SettingsScreen(
                         )
                     }
                 }
+                GroupDivider()
+                SettingsToggleRow(
+                    icon = { StitchRowIcon(Icons.Filled.BlurOn) },
+                    title = stringResource(R.string.background_blur),
+                    checked = state.backgroundBlur,
+                    onCheckedChange = { viewModel.setBackgroundBlur(it) }
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -477,6 +487,42 @@ private fun StitchRowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector)
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(18.dp)
     )
+}
+
+/** Settings row with a trailing toggle switch (e.g. background blur). */
+@Composable
+private fun SettingsToggleRow(
+    icon: @Composable () -> Unit,
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .livingPress(interaction)
+            .clickable(interactionSource = interaction, indication = null) { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.70f))
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            icon()
+        }
+        Spacer(Modifier.width(16.dp))
+        Text(
+            title,
+            style = StitchText.bodyLg,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        StitchToggle(checked = checked, onCheckedChange = onCheckedChange)
+    }
 }
 
 /** Stitch list card: grouped rows inside one glass card (rounded-lg, divided). */

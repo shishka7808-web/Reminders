@@ -15,7 +15,7 @@
     <string name="clear_completed_message">All completed reminders will be permanently deleted.</string>
     <string name="favorites_only">Favorites only</string>
 
-    <string name="create_title">New reminder</string>
+    <string name="create_title">What to remind about?</string>
     <string name="edit_title">Edit reminder</string>
     <string name="deleted_undo">Reminder deleted</string>
     <string name="undo">Undo</string>
@@ -67,6 +67,7 @@
     <string name="background_choose">Choose an image</string>
     <string name="background_change">Change image</string>
     <string name="background_remove">Remove image</string>
+    <string name="background_blur">Blur background</string>
     <string name="section_data">Data</string>
     <string name="export_reminders">Export reminders</string>
     <string name="import_reminders">Import reminders</string>

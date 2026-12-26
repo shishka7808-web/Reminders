@@ -26,6 +26,7 @@ class SettingsViewModel(
         val theme: ThemeMode = ThemeMode.SYSTEM,
         val soundUri: String = "",
         val backgroundUri: String = "",
+        val backgroundBlur: Boolean = false,
         val message: String? = null,
         val exportPath: String? = null,
         val exporting: Boolean = false
@@ -46,6 +47,9 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             app.settingsRepository.backgroundUri.collect { _state.value = _state.value.copy(backgroundUri = it) }
+        }
+        viewModelScope.launch {
+            app.settingsRepository.backgroundBlur.collect { _state.value = _state.value.copy(backgroundBlur = it) }
         }
     }
 
@@ -75,6 +79,10 @@ class SettingsViewModel(
 
     fun setBackground(uri: String) {
         viewModelScope.launch { app.settingsRepository.setBackgroundUri(uri) }
+    }
+
+    fun setBackgroundBlur(enabled: Boolean) {
+        viewModelScope.launch { app.settingsRepository.setBackgroundBlur(enabled) }
     }
 
     fun export() {

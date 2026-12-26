@@ -4,15 +4,11 @@ import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -20,13 +16,26 @@ import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Blur radius (px) applied to the wallpaper layer when background blur is on. */
+private const val WALLPAPER_BLUR_RADIUS_PX = 32f
+
+/**
+ * Single source of the app background. Renders the user-chosen wallpaper (or the
+ * default ambient mesh) behind [content] for the whole app.
+ *
+ * The wallpaper layer is isolated in its own [Box] so an optional hardware
+ * RenderEffect blur can be applied to the image only — UI content drawn on top
+ * is never blurred. Decoding happens off the main thread and the resulting
+ * bitmap is cached by [produceState] keyed on the uri, so toggling blur or
+ * recomposition never re-decodes or re-allocates the bitmap.
+ */
 @Composable
 fun UserBackground(
     uriString: String,
     backdropBlurRadius: Float = 0f,
+    wallpaperBlur: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val targetWidth = configuration.screenWidthDp * context.resources.displayMetrics.density
@@ -48,17 +57,21 @@ fun UserBackground(
         }
     }
     Box(Modifier.fillMaxSize().liquidBackdropBlur(backdropBlurRadius)) {
-        val bitmap = bitmapState.value
-        if (bitmap == null) {
-            AuroraBackground()
-        } else {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alpha = 1.0f
-            )
+        // Isolated background layer: the blur RenderEffect (if any) is applied
+        // here only, so cards, text and navigation above stay sharp.
+        Box(Modifier.fillMaxSize().liquidBackdropBlur(if (wallpaperBlur) WALLPAPER_BLUR_RADIUS_PX else 0f)) {
+            val bitmap = bitmapState.value
+            if (bitmap == null) {
+                AuroraBackground()
+            } else {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    alpha = 1.0f
+                )
+            }
         }
         content()
     }

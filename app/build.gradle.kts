@@ -16,17 +16,25 @@ kotlin {
 
 // Single source of truth for the app version: drives versionName, the launcher
 // label ("Напоминания X.Y") and the staged APK file name (Reminders_X.Y.apk).
-val appVersionName = "1.3"
-val appVersionCode = 4
+val appVersionName = "1.4"
+val appVersionCode = 5
 
 android {
     namespace = "com.reminders.app"
+    // Android 16 migration: minSdk/targetSdk pinned to 36 (Android 16).
+    // compileSdk stays at 37: the project's Compose BOM (2025.05.00 →
+    // compose-ui 1.12.1) hard-requires compileSdk >= 37; lowering it to 36
+    // would force a Compose downgrade. compileSdk only widens the compile-time
+    // API surface; runtime behaviour on devices is governed by minSdk/targetSdk.
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.reminders.app"
-        minSdk = 34
-        targetSdk = 35
+        // minSdk 36: the app installs only on Android 16+ devices.
+        minSdk = 36
+        // targetSdk 36: opt into Android 16 behavior (enforced edge-to-edge,
+        // predictive back, etc.). The app already handles all of them.
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
         manifestPlaceholders["appName"] = "Напоминания $appVersionName"

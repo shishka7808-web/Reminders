@@ -19,7 +19,7 @@
         android:label="${appName}"
         android:supportsRtl="true"
         android:theme="@style/Theme.Reminders"
-        tools:targetApi="34">
+        tools:targetApi="36">
 
         <activity
             android:name=".MainActivity"

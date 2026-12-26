@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.reminders.app.ui.theme.StitchMotion
@@ -54,8 +55,11 @@ fun StitchToggle(
     val trackColor by animateColorTie(trackTarget)
     val borderColor by animateColorTie(borderTarget)
     val thumbColor = if (dark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerLowest
+    // The thumb travel must be density-independent: 24dp at every screen
+    // density, so the thumb sits flush against the track edge when checked.
+    val thumbTravelPx = with(LocalDensity.current) { 24.dp.toPx() }
     val thumbOffset by animateFloatAsState(
-        targetValue = if (checked) 24f else 0f,
+        targetValue = if (checked) thumbTravelPx else 0f,
         animationSpec = tween(StitchMotion.StateChangeMs, easing = StitchMotion.StateChange),
         label = "stitch toggle thumb"
     )

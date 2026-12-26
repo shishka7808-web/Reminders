@@ -58,6 +58,7 @@ fun AppRoot(
         val navController = rememberNavController()
         val backStackEntry by navController.currentBackStackEntryAsState()
         val backgroundUri by app.settingsRepository.backgroundUri.collectAsState(initial = "")
+        val backgroundBlur by app.settingsRepository.backgroundBlur.collectAsState(initial = false)
         val listVm: ReminderListViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
             factory = ReminderListViewModel.Factory(app)
         )
@@ -96,7 +97,8 @@ fun AppRoot(
 
         UserBackground(
             uriString = backgroundUri,
-            backdropBlurRadius = if (showCreateSheet) 18f else 0f
+            backdropBlurRadius = if (showCreateSheet) 18f else 0f,
+            wallpaperBlur = backgroundBlur
         ) {
         // Haze 2: the NavHost content is the blur source for the floating dock,
         // giving it a live hardware backdrop blur while the list scrolls.

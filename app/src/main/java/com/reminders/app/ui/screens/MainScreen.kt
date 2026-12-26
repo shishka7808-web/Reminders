@@ -93,7 +93,6 @@ import com.reminders.app.data.CompletedReminder
 import com.reminders.app.data.Reminder
 import com.reminders.app.ui.ReminderFormatter
 import com.reminders.app.ui.ReminderListViewModel
-import com.reminders.app.ui.components.AuroraBackground
 import com.reminders.app.ui.components.Motion
 import com.reminders.app.ui.components.auroraBrush
 import com.reminders.app.ui.components.unifiedSurface
@@ -128,8 +127,9 @@ fun MainScreen(
     val listState = rememberLazyListState()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Living-Flow luminous backdrop (drifting orbs, ColorOS 17 style).
-        AuroraBackground()
+        // The app-wide background (user wallpaper or the default ambient mesh)
+        // is rendered once by UserBackground in AppRoot, behind every screen.
+        // Drawing a second opaque backdrop here would cover the wallpaper.
 
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             Header(count = count)
@@ -341,6 +341,7 @@ private fun Header(count: Int) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(

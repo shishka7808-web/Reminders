@@ -175,17 +175,16 @@ fun CreateReminderSheet(
                     .padding(horizontal = 20.dp)
                     .padding(top = 8.dp, bottom = 32.dp)
             ) {
-            Row(
+            Box(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = stringResource(
                         if (state.isEditing) R.string.edit_title else R.string.create_title
                     ),
                     style = StitchText.headlineMd,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 // Stitch close button: 36px glass tile with close icon.
                 val closeInteraction = remember { MutableInteractionSource() }
@@ -197,6 +196,7 @@ fun CreateReminderSheet(
                 )
                 Box(
                     modifier = Modifier
+                        .align(Alignment.CenterEnd)
                         .size(36.dp)
                         .scale(closeScale)
                         .stitchGlassTile(cornerRadius = 9999.dp)

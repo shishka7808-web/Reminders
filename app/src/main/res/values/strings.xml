@@ -17,7 +17,7 @@
     <string name="favorites_only">Только избранное</string>
 
     <!-- Create screen -->
-    <string name="create_title">Новое напоминание</string>
+    <string name="create_title">О чём напомнить?</string>
     <string name="edit_title">Редактировать напоминание</string>
     <string name="deleted_undo">Напоминание удалено</string>
     <string name="undo">Отменить</string>
@@ -70,6 +70,7 @@
     <string name="background_choose">Выбрать изображение</string>
     <string name="background_change">Изменить изображение</string>
     <string name="background_remove">Удалить изображение</string>
+    <string name="background_blur">Размытие фона</string>
     <string name="section_data">Данные</string>
     <string name="export_reminders">Экспорт напоминаний</string>
     <string name="import_reminders">Импорт напоминаний</string>

@@ -50,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -59,6 +58,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.reminders.app.R
+import com.reminders.app.ui.appLocale
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -88,7 +88,9 @@ fun ReminderDateDialog(
 ) {
     var selectedDate by remember { mutableStateOf(initialDate) }
     var month by remember { mutableStateOf(YearMonth.from(initialDate)) }
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    // Observable, configuration-backed locale (fixes lint NonObservableLocale:
+    // reading Locale.getDefault() directly in a composable is not observable).
+    val locale = appLocale()
     val firstDay = WeekFields.of(locale).firstDayOfWeek
     val accent = pickerAccent()
 

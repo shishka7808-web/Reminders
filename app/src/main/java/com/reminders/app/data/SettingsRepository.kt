@@ -28,6 +28,7 @@ class SettingsRepository(private val context: Context) {
         val THEME = stringPreferencesKey("theme")
         val SOUND = stringPreferencesKey("sound_uri")
         val BACKGROUND = stringPreferencesKey("background_uri")
+        val BACKGROUND_BLUR = booleanPreferencesKey("background_blur")
     }
 
     val language: Flow<AppLanguage> = context.settingsDataStore.data.map { p ->
@@ -48,6 +49,11 @@ class SettingsRepository(private val context: Context) {
         p[Keys.BACKGROUND] ?: ""
     }
 
+    /** Whether the app background image is blurred. Defaults to false. */
+    val backgroundBlur: Flow<Boolean> = context.settingsDataStore.data.map { p ->
+        p[Keys.BACKGROUND_BLUR] ?: false
+    }
+
     suspend fun setLanguage(language: AppLanguage) {
         context.settingsDataStore.edit { it[Keys.LANGUAGE] = language.name }
     }
@@ -62,6 +68,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setBackgroundUri(uri: String) {
         context.settingsDataStore.edit { it[Keys.BACKGROUND] = uri }
+    }
+
+    suspend fun setBackgroundBlur(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.BACKGROUND_BLUR] = enabled }
     }
 
     suspend fun getLanguageSnapshot(): AppLanguage {
@@ -81,4 +91,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun getBackgroundSnapshot(): String =
         context.settingsDataStore.data.first()[Keys.BACKGROUND] ?: ""
+
+    suspend fun getBackgroundBlurSnapshot(): Boolean =
+        context.settingsDataStore.data.first()[Keys.BACKGROUND_BLUR] ?: false
 }
