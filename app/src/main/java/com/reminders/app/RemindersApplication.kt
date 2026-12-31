@@ -7,6 +7,8 @@ import android.content.Context
 import com.reminders.app.alarm.NotificationHelper
 import com.reminders.app.backup.AutomaticBackupScheduler
 import com.reminders.app.data.ReminderRepository
+import com.reminders.app.data.ReminderListRepository
+import com.reminders.app.data.ReminderLists
 import com.reminders.app.data.SettingsRepository
 import com.reminders.app.data.db.RemindersDatabase
 import com.reminders.app.widget.RemindersWidgetProvider
@@ -40,6 +42,14 @@ class RemindersApplication : Application() {
         )
     }
 
+    val reminderListRepository: ReminderListRepository by lazy {
+        ReminderListRepository(
+            listDao = RemindersDatabase.getInstance(this).reminderListDao(),
+            reminderDao = RemindersDatabase.getInstance(this).reminderDao(),
+            onDataChanged = { refreshWidget() }
+        )
+    }
+
     val settingsRepository: SettingsRepository by lazy {
         SettingsRepository(this)
     }
@@ -48,6 +58,19 @@ class RemindersApplication : Application() {
         super.onCreate()
         NotificationHelper(this).createChannel()
         AutomaticBackupScheduler.schedule(this)
+        // Idempotent startup repair: create the protected main list on a fresh
+        // install and point the selected list back to it if the stored one no
+        // longer exists (e.g. after restoring an old backup). Neither step ever
+        // duplicates the system list.
+        applicationScope.launch {
+            runCatching {
+                reminderListRepository.ensureSystemList()
+                val selected = settingsRepository.getSelectedListIdSnapshot()
+                if (reminderListRepository.getById(selected) == null) {
+                    settingsRepository.setSelectedListId(ReminderLists.SYSTEM_ID)
+                }
+            }
+        }
     }
 
     /** Updates all instances of the app widget. Safe to call from any thread. */

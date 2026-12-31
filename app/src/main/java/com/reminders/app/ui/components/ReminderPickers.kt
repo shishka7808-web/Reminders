@@ -187,12 +187,25 @@ fun ReminderDateDialog(
 }
 
 @Composable
-fun ReminderTimeDialog(initialTime: LocalTime, onDismiss: () -> Unit, onConfirm: (LocalTime) -> Unit) {
-    var hour by remember { mutableStateOf("%02d".format(Locale.ROOT, initialTime.hour)) }
+fun ReminderTimeDialog(
+    initialTime: LocalTime,
+    is24: Boolean = true,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalTime) -> Unit
+) {
+    var hour by remember {
+        mutableStateOf(
+            if (is24) "%02d".format(Locale.ROOT, initialTime.hour)
+            else (initialTime.hour % 12).let { if (it == 0) 12 else it }.toString()
+        )
+    }
     var minute by remember { mutableStateOf("%02d".format(Locale.ROOT, initialTime.minute)) }
+    var pm by remember { mutableStateOf(initialTime.hour >= 12) }
     val hoursValue = hour.toIntOrNull()
     val minutesValue = minute.toIntOrNull()
-    val valid = hoursValue != null && hoursValue in 0..23 && minutesValue != null && minutesValue in 0..59
+    val valid = minutesValue != null && minutesValue in 0..59 &&
+        (if (is24) hoursValue != null && hoursValue in 0..23
+        else hoursValue != null && hoursValue in 1..12)
     val accent = pickerAccent()
 
     AlertDialog(
@@ -210,7 +223,10 @@ fun ReminderTimeDialog(initialTime: LocalTime, onDismiss: () -> Unit, onConfirm:
                         label = { Text(stringResource(R.string.hour)) },
                         shape = RoundedCornerShape(16.dp),
                         singleLine = true,
-                        isError = hour.isNotEmpty() && (hoursValue == null || hoursValue !in 0..23),
+                        isError = hour.isNotEmpty() && (
+                            hoursValue == null ||
+                                (if (is24) hoursValue !in 0..23 else hoursValue !in 1..12)
+                            ),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, focusedLabelColor = accent, cursorColor = accent)
                     )
@@ -227,6 +243,25 @@ fun ReminderTimeDialog(initialTime: LocalTime, onDismiss: () -> Unit, onConfirm:
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, focusedLabelColor = accent, cursorColor = accent)
                     )
                 }
+                if (!is24) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { pm = false }) {
+                            Text(
+                                stringResource(R.string.time_am),
+                                color = if (!pm) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                        TextButton(onClick = { pm = true }) {
+                            Text(
+                                stringResource(R.string.time_pm),
+                                color = if (pm) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                }
                 if (!valid) {
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.time_invalid), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -235,7 +270,16 @@ fun ReminderTimeDialog(initialTime: LocalTime, onDismiss: () -> Unit, onConfirm:
         },
         confirmButton = {
             TextButton(enabled = valid, onClick = {
-                if (hoursValue != null && minutesValue != null) onConfirm(LocalTime.of(hoursValue, minutesValue))
+                val h = hoursValue
+                val m = minutesValue
+                if (h != null && m != null) {
+                    val hour24 = if (is24) h else when {
+                        pm && h != 12 -> h + 12
+                        !pm && h == 12 -> 0
+                        else -> h
+                    }
+                    onConfirm(LocalTime.of(hour24, m))
+                }
             }) { Text(stringResource(R.string.ok), color = if (valid) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = accent) } }

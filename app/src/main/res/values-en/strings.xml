@@ -26,6 +26,10 @@
     <string name="label_repeat">Repeat</string>
     <string name="repeat_off">Does not repeat</string>
     <string name="repeat_interval">Repeat interval</string>
+    <string name="repeat_unit_hours">Hours</string>
+    <string name="repeat_unit_days">Days</string>
+    <string name="repeat_unit_weeks">Weeks</string>
+    <string name="repeat_unit_months">Months</string>
     <string name="repeat_hourly">Every hour</string>
     <string name="repeat_hours">Every %1$d h</string>
     <string name="repeat_daily">Daily</string>
@@ -81,6 +85,37 @@
     <string name="import_merge_message">Add imported reminders to the existing ones or replace the current list?</string>
     <string name="import_add">Add</string>
     <string name="import_replace">Replace</string>
+
+    <!-- Reminder lists -->
+    <string name="lists_title">Reminder lists</string>
+    <string name="list_main">Main</string>
+    <string name="section_time_format">Time format</string>
+    <string name="time_format_system">System default</string>
+    <string name="time_format_24">24-hour</string>
+    <string name="time_format_12">12-hour (AM/PM)</string>
+    <string name="time_am">AM</string>
+    <string name="time_pm">PM</string>
+    <string name="list_open">Open lists</string>
+    <string name="create_list_title">New list</string>
+    <string name="edit_list_title">Edit list</string>
+    <string name="list_name_label">List name</string>
+    <string name="list_name_hint">e.g. Work</string>
+    <string name="list_name_color">Name color</string>
+    <string name="list_icon_label">List icon</string>
+    <string name="list_create">Create</string>
+    <string name="list_save">Save</string>
+    <string name="error_empty_list_name">Enter a list name</string>
+    <string name="header_list_subtitle">(List: %1$s)</string>
+    <string name="list_delete_title">Delete list «%1$s»?</string>
+    <string name="list_delete_message">All reminders in this list will be permanently deleted. This action cannot be undone.</string>
+
+    <!-- Backup folder -->
+    <string name="backup_folder_path">Internal storage/Documents/Напоминания</string>
+    <string name="blur_strength">Blur strength</string>
+    <string name="background_dim">Background dimming</string>
+    <string name="dim_strength">Dim strength</string>
+    <string name="backup_failed_title">Backup</string>
+    <string name="backup_failed_message">The automatic backup could not be created. Try exporting manually in the app settings.</string>
 
     <string name="notification_channel_name">Reminders</string>
     <string name="notification_channel_desc">Notifications for scheduled reminders</string>

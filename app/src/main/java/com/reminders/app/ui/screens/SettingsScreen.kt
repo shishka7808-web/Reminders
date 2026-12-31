@@ -1,5 +1,6 @@
 package com.reminders.app.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,8 +43,11 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Download
+
 import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
@@ -60,6 +64,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -82,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.reminders.app.R
 import com.reminders.app.RemindersApplication
+import com.reminders.app.data.AppTimeFormat
 import com.reminders.app.data.AppLanguage
 import com.reminders.app.data.ThemeMode
 import com.reminders.app.ui.SettingsViewModel
@@ -110,6 +117,7 @@ fun SettingsScreen(
     var showImportDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showTimeFormatDialog by remember { mutableStateOf(false) }
     var exportPath by remember { mutableStateOf<String?>(null) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     val backgroundLauncher = rememberLauncherForActivityResult(
@@ -257,6 +265,30 @@ fun SettingsScreen(
                 )
                 }
                 GroupDivider()
+                Box {
+                SettingsRow(
+                    icon = { StitchRowIcon(Icons.Filled.AccessTime) },
+                    title = stringResource(R.string.section_time_format),
+                    value = when (state.timeFormat) {
+                        AppTimeFormat.H24 -> stringResource(R.string.time_format_24)
+                        AppTimeFormat.H12 -> stringResource(R.string.time_format_12)
+                        AppTimeFormat.SYSTEM -> stringResource(R.string.time_format_system)
+                    },
+                    onClick = { showTimeFormatDialog = !showTimeFormatDialog }
+                )
+                if (showTimeFormatDialog) ChoiceGlassMenu(
+                    title = stringResource(R.string.section_time_format),
+                    options = listOf(
+                        AppTimeFormat.SYSTEM to stringResource(R.string.time_format_system),
+                        AppTimeFormat.H24 to stringResource(R.string.time_format_24),
+                        AppTimeFormat.H12 to stringResource(R.string.time_format_12)
+                    ),
+                    selected = state.timeFormat,
+                    onSelect = { viewModel.setTimeFormat(it); showTimeFormatDialog = false },
+                    onDismiss = { showTimeFormatDialog = false }
+                )
+                }
+                GroupDivider()
                 SettingsRow(
                     icon = { StitchRowIcon(Icons.Filled.Image) },
                     title = stringResource(R.string.section_background),
@@ -289,6 +321,53 @@ fun SettingsScreen(
                     checked = state.backgroundBlur,
                     onCheckedChange = { viewModel.setBackgroundBlur(it) }
                 )
+                AnimatedVisibility(
+                    visible = state.backgroundBlur,
+                    enter = fadeIn(tween(180)) + expandVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ),
+                    exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                ) {
+                    Column {
+                        GroupDivider()
+                        SettingsSliderRow(
+                            title = stringResource(R.string.blur_strength),
+                            valueText = "${state.backgroundBlurStrength}%",
+                            value = state.backgroundBlurStrength,
+                            onValueChange = { viewModel.setBackgroundBlurStrength(it) }
+                        )
+                    }
+                }
+                GroupDivider()
+                SettingsToggleRow(
+                    icon = { StitchRowIcon(Icons.Filled.Contrast) },
+                    title = stringResource(R.string.background_dim),
+                    checked = state.backgroundDimEnabled,
+                    onCheckedChange = { viewModel.setBackgroundDimEnabled(it) }
+                )
+                AnimatedVisibility(
+                    visible = state.backgroundDimEnabled,
+                    enter = fadeIn(tween(180)) + expandVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ),
+                    exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                ) {
+                    Column {
+                        GroupDivider()
+                        SettingsSliderRow(
+                            title = stringResource(R.string.dim_strength),
+                            valueText = "${state.backgroundDim}%",
+                            value = state.backgroundDim,
+                            onValueChange = { viewModel.setBackgroundDim(it) }
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -525,6 +604,45 @@ private fun SettingsToggleRow(
     }
 }
 
+/** Settings row with an inline slider and a live value label (0..100). */
+@Composable
+private fun SettingsSliderRow(
+    title: String,
+    valueText: String,
+    value: Int,
+    onValueChange: (Int) -> Unit
+) {
+    val accent = settingsAccent()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                style = StitchText.bodyLg,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Text(valueText, style = StitchText.labelSm, color = accent)
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.toInt()) },
+            valueRange = 0f..100f,
+            steps = 19,
+            colors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent
+            )
+        )
+    }
+}
+
 /** Stitch list card: grouped rows inside one glass card (rounded-lg, divided). */
 @Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
@@ -610,4 +728,3 @@ private fun resolveMessage(key: String): String = when (key) {
     "import_invalid" -> stringResource(R.string.import_invalid)
     else -> key
 }
-

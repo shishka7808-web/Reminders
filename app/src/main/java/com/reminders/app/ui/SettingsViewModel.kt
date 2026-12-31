@@ -10,8 +10,10 @@ import androidx.lifecycle.viewModelScope
 import com.reminders.app.RemindersApplication
 import com.reminders.app.alarm.ReminderScheduler
 import com.reminders.app.backup.BackupManager
-import com.reminders.app.backup.BackupStore
+import com.reminders.app.backup.BackupExporter
 import com.reminders.app.data.AppLanguage
+import com.reminders.app.data.AppTimeFormat
+import com.reminders.app.data.ReminderLists
 import com.reminders.app.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,6 +29,10 @@ class SettingsViewModel(
         val soundUri: String = "",
         val backgroundUri: String = "",
         val backgroundBlur: Boolean = false,
+        val backgroundBlurStrength: Int = 100,
+        val backgroundDimEnabled: Boolean = false,
+        val backgroundDim: Int = 0,
+        val timeFormat: AppTimeFormat = AppTimeFormat.SYSTEM,
         val message: String? = null,
         val exportPath: String? = null,
         val exporting: Boolean = false
@@ -50,6 +56,26 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             app.settingsRepository.backgroundBlur.collect { _state.value = _state.value.copy(backgroundBlur = it) }
+        }
+        viewModelScope.launch {
+            app.settingsRepository.backgroundBlurStrength.collect {
+                _state.value = _state.value.copy(backgroundBlurStrength = it)
+            }
+        }
+        viewModelScope.launch {
+            app.settingsRepository.backgroundDimEnabled.collect {
+                _state.value = _state.value.copy(backgroundDimEnabled = it)
+            }
+        }
+        viewModelScope.launch {
+            app.settingsRepository.backgroundDim.collect {
+                _state.value = _state.value.copy(backgroundDim = it)
+            }
+        }
+        viewModelScope.launch {
+            app.settingsRepository.timeFormat.collect {
+                _state.value = _state.value.copy(timeFormat = it)
+            }
         }
     }
 
@@ -85,15 +111,31 @@ class SettingsViewModel(
         viewModelScope.launch { app.settingsRepository.setBackgroundBlur(enabled) }
     }
 
+    fun setBackgroundBlurStrength(strength: Int) {
+        viewModelScope.launch { app.settingsRepository.setBackgroundBlurStrength(strength) }
+    }
+
+    fun setBackgroundDim(strength: Int) {
+        viewModelScope.launch { app.settingsRepository.setBackgroundDim(strength) }
+    }
+
+    fun setBackgroundDimEnabled(enabled: Boolean) {
+        viewModelScope.launch { app.settingsRepository.setBackgroundDimEnabled(enabled) }
+    }
+
+    fun setTimeFormat(format: AppTimeFormat) {
+        viewModelScope.launch { app.settingsRepository.setTimeFormat(format) }
+    }
+
     fun export() {
         if (_state.value.exporting || _state.value.exportPath != null) return
         _state.value = _state.value.copy(exporting = true, message = null)
         viewModelScope.launch {
             val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    val reminders = app.reminderRepository.getAll()
-                    BackupStore.save(app, reminders, automatic = false)
-                }
+                // Same pipeline as the automatic daily backup: identical data and
+                // format, saved into the fixed public folder Documents/Напоминания.
+                val saved = BackupExporter.export(app, automatic = false)
+                "${app.getString(com.reminders.app.R.string.backup_folder_path)}/${saved.fileName}"
             }
             _state.value = _state.value.copy(
                 exporting = false,
@@ -104,7 +146,10 @@ class SettingsViewModel(
     }
 
     /**
-     * Imports reminders from a user-selected JSON file.
+     * Imports a backup from a user-selected JSON file (any directory the system
+     * file picker can reach, e.g. Documents/Напоминания or a file received via a
+     * messenger).
+     *
      * @param replace when true the existing list is replaced, otherwise imported
      * reminders are merged (existing ids are kept, duplicates skipped).
      */
@@ -115,15 +160,27 @@ class SettingsViewModel(
                     val text = app.contentResolver.openInputStream(uri)?.use {
                         it.readBytes().toString(Charsets.UTF_8)
                     } ?: throw IllegalStateException("Cannot read file")
-                    val imported = BackupManager.parse(text)
+                    // Validate the whole file (lists, reminders, completed entries
+                    // and their list references) before touching the database, so a
+                    // corrupt or unsuitable file can never destroy current data.
+                    val data = BackupManager.parse(text)
                     val previous = if (replace) app.reminderRepository.getAll() else emptyList()
-                    app.reminderRepository.importReminders(imported, replace)
+                    // Atomic restore of lists + reminders + completed occurrences.
+                    app.reminderRepository.importBackup(data, replace)
                     previous.forEach {
                         ReminderScheduler.cancel(app, it.id)
                         ReminderScheduler.cancelNotification(app, it.id)
                     }
+                    // Re-schedule everything that is now stored (idempotent for
+                    // reminders that survived), and repair the list state.
                     app.reminderRepository.getAll()
                         .forEach { ReminderScheduler.schedule(app, it) }
+                    app.reminderListRepository.ensureSystemList()
+                    val selected = app.settingsRepository.getSelectedListIdSnapshot()
+                    if (app.reminderListRepository.getById(selected) == null) {
+                        app.settingsRepository.setSelectedListId(ReminderLists.SYSTEM_ID)
+                    }
+                    app.refreshWidget()
                 }
             }
             _state.value = _state.value.copy(
@@ -148,4 +205,3 @@ class SettingsViewModelFactory(private val app: RemindersApplication) : ViewMode
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
         SettingsViewModel(app) as T
 }
-

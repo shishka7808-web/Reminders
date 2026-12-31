@@ -9,6 +9,7 @@ package com.reminders.app.data
  * @param completedAtEpoch When the user completed it.
  * @param isFavorite    Snapshot of the favorite flag at completion time.
  * @param createdAtEpoch Original creation time (for stable ordering).
+ * @param listId        The list the completed occurrence belonged to.
  */
 data class CompletedReminder(
     val id: String,
@@ -16,5 +17,6 @@ data class CompletedReminder(
     val triggerAtEpoch: Long,
     val completedAtEpoch: Long,
     val isFavorite: Boolean = false,
-    val createdAtEpoch: Long = System.currentTimeMillis()
+    val createdAtEpoch: Long = System.currentTimeMillis(),
+    val listId: String = ReminderLists.SYSTEM_ID
 )

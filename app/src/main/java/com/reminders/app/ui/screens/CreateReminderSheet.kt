@@ -7,10 +7,14 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,13 +47,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,9 +78,12 @@ import com.reminders.app.R
 import com.reminders.app.RemindersApplication
 import com.reminders.app.data.CompletedReminder
 import com.reminders.app.data.Reminder
-import com.reminders.app.data.repeatIntervalLabel
+import com.reminders.app.data.ReminderLists
+import com.reminders.app.data.RepeatUnit
+import com.reminders.app.data.repeatLabel
 import com.reminders.app.ui.CreateReminderViewModel
 import com.reminders.app.ui.CreateReminderViewModelFactory
+import com.reminders.app.ui.is24HourTimeFormat
 import com.reminders.app.ui.components.ReminderDateDialog
 import com.reminders.app.ui.components.ReminderTimeDialog
 import com.reminders.app.ui.components.StitchToggle
@@ -84,6 +93,7 @@ import com.reminders.app.ui.components.stitchInputBorderColor
 import com.reminders.app.ui.components.stitchInputFillColor
 import com.reminders.app.ui.components.stitchPrimaryBrush
 import com.reminders.app.ui.components.stitchSheetBrush
+import androidx.compose.foundation.border
 import com.reminders.app.ui.theme.StarGold
 import com.reminders.app.ui.theme.StitchText
 import com.reminders.app.ui.theme.isStitchDarkTheme
@@ -102,6 +112,8 @@ import java.util.Locale
 @Composable
 fun CreateReminderSheet(
     app: RemindersApplication,
+    /** List currently open on the main screen; new reminders are attached to it. */
+    currentListId: String = ReminderLists.SYSTEM_ID,
     editReminder: Reminder? = null,
     editCompleted: CompletedReminder? = null,
     onDismiss: () -> Unit
@@ -114,8 +126,8 @@ fun CreateReminderSheet(
     var showTimePicker by remember { mutableStateOf(false) }
 
     // Reset, then load edit data if we're in edit mode.
-    LaunchedEffect(editReminder, editCompleted) {
-        viewModel.reset()
+    LaunchedEffect(editReminder, editCompleted, currentListId) {
+        viewModel.reset(currentListId)
         if (editReminder != null) {
             viewModel.loadForEdit(editReminder)
         } else if (editCompleted != null) {
@@ -163,6 +175,10 @@ fun CreateReminderSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Clip the glass background to the sheet shape, otherwise the
+                    // rectangular gradient pokes out of the rounded top corners and
+                    // the rounding visually collapses into a sharp angle.
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .background(stitchSheetBrush())
                     .animateContentSize(
                         animationSpec = spring(
@@ -216,54 +232,97 @@ fun CreateReminderSheet(
             }
             Spacer(Modifier.height(16.dp))
 
-            // Title + favorite: one aligned row, matching the compact system-control layout.
+            // Title + favorite: one enlarged input row with a fixed height. The
+            // favorite star sits in the same fixed-height row, so its center is
+            // exactly the center of the input field — no floating-label offsets.
+            val titleRowHeight = 72.dp
+            val titleBorderColor = when {
+                state.errorMessage == "error_empty_name" -> MaterialTheme.colorScheme.error
+                else -> stitchInputBorderColor()
+            }
+            Text(
+                text = stringResource(R.string.label_name),
+                style = StitchText.bodyMd,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+            Spacer(Modifier.height(6.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(titleRowHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = state.title,
-                    onValueChange = viewModel::onTitleChange,
-                    label = { Text(stringResource(R.string.label_name)) },
-                    placeholder = { Text(stringResource(R.string.hint_name)) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = accent,
-                        focusedLabelColor = accent,
-                        cursorColor = accent,
-                        unfocusedBorderColor = stitchInputBorderColor(),
-                        unfocusedContainerColor = stitchInputFillColor(),
-                        focusedContainerColor = stitchInputFillColor(),
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-                val favoriteInteraction = remember { MutableInteractionSource() }
-                val favoritePressed by favoriteInteraction.collectIsPressedAsState()
-                val favoriteScale by animateFloatAsState(
-                    targetValue = if (favoritePressed) 0.95f else 1f,
-                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 700f),
-                    label = "favorite scale"
-                )
+                // Single full-width input field; the favorite star sits INSIDE the
+                // field on the right, centered on the field's own vertical center.
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .scale(favoriteScale)
-                        .stitchGlassTile(cornerRadius = 9999.dp)
-                        .clickable(
-                            interactionSource = favoriteInteraction,
-                            indication = null
-                        ) { viewModel.onFavoriteChange(!state.isFavorite) },
-                    contentAlignment = Alignment.Center
+                        .fillMaxHeight()
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(stitchInputFillColor())
+                        .border(1.dp, titleBorderColor, RoundedCornerShape(20.dp)),
+                    contentAlignment = Alignment.CenterStart
                 ) {
-                    Icon(
-                        imageVector = if (state.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                        contentDescription = stringResource(R.string.favorite),
-                        tint = if (state.isFavorite) accent else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextField(
+                            value = state.title,
+                            onValueChange = viewModel::onTitleChange,
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(Color.Transparent),
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.hint_name),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                            },
+                            singleLine = true,
+                            textStyle = StitchText.bodyLg.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                disabledContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                cursorColor = accent,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        )
+                        val favoriteInteraction = remember { MutableInteractionSource() }
+                        val favoritePressed by favoriteInteraction.collectIsPressedAsState()
+                        val favoriteScale by animateFloatAsState(
+                            targetValue = if (favoritePressed) 0.9f else 1f,
+                            animationSpec = spring(dampingRatio = 0.62f, stiffness = 700f),
+                            label = "favorite scale"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(56.dp)
+                                .fillMaxHeight()
+                                .scale(favoriteScale)
+                                .clickable(
+                                    interactionSource = favoriteInteraction,
+                                    indication = null
+                                ) { viewModel.onFavoriteChange(!state.isFavorite) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (state.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                contentDescription = stringResource(R.string.favorite),
+                                tint = if (state.isFavorite) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -279,7 +338,7 @@ fun CreateReminderSheet(
                 )
                 GlassPickerRow(
                     label = stringResource(R.string.label_time),
-                    value = formatTime(triggerTime, appLocale()),
+                    value = formatTime(triggerTime, appLocale(), is24HourTimeFormat()),
                     onClick = { showTimePicker = true },
                     modifier = Modifier.weight(1f)
                 )
@@ -287,7 +346,9 @@ fun CreateReminderSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            // Repeat toggle + interval (Stitch toggle-label component)
+            // Repeat toggle + interval options (Stitch toggle-label component).
+            // Toggle off = "Не повторять"; the chips pick the unit (hours / days /
+            // weeks / months) and the slider picks how many ("every N units").
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -298,13 +359,12 @@ fun CreateReminderSheet(
                         style = StitchText.bodyLg,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (state.repeatEnabled) {
-                        Text(
-                            text = repeatIntervalLabel(state.repeatIntervalHours, appLocale()),
-                            style = StitchText.bodyMd,
-                            color = accent
-                        )
-                    }
+                    Text(
+                        text = repeatIntervalLabelForUi(state),
+                        style = StitchText.bodyMd,
+                        color = if (state.repeatEnabled) accent
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 StitchToggle(
                     checked = state.repeatEnabled,
@@ -319,21 +379,50 @@ fun CreateReminderSheet(
             ) {
                 Column {
                 Spacer(Modifier.height(8.dp))
-                // Interval slider (1..24 hours; 24 = daily).
                 Text(
                     text = stringResource(R.string.repeat_interval),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(6.dp))
+                // Interval unit chips (glass pills).
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    RepeatUnitChip(
+                        label = stringResource(R.string.repeat_unit_hours),
+                        selected = state.repeatUnit == RepeatUnit.HOUR,
+                        onClick = { viewModel.onRepeatUnitChange(RepeatUnit.HOUR) }
+                    )
+                    RepeatUnitChip(
+                        label = stringResource(R.string.repeat_unit_days),
+                        selected = state.repeatUnit == RepeatUnit.DAY,
+                        onClick = { viewModel.onRepeatUnitChange(RepeatUnit.DAY) }
+                    )
+                    RepeatUnitChip(
+                        label = stringResource(R.string.repeat_unit_weeks),
+                        selected = state.repeatUnit == RepeatUnit.WEEK,
+                        onClick = { viewModel.onRepeatUnitChange(RepeatUnit.WEEK) }
+                    )
+                    RepeatUnitChip(
+                        label = stringResource(R.string.repeat_unit_months),
+                        selected = state.repeatUnit == RepeatUnit.MONTH,
+                        onClick = { viewModel.onRepeatUnitChange(RepeatUnit.MONTH) }
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                // "Every N units" slider.
+                val maxCount = RepeatUnit.maxCount(state.repeatUnit)
                 Slider(
-                    value = state.repeatIntervalHours.toFloat(),
-                    onValueChange = { viewModel.onRepeatIntervalChange(it.toInt()) },
-                    valueRange = 1f..24f,
-                    steps = 22,
+                    value = state.repeatIntervalCount.toFloat().coerceIn(1f, maxCount.toFloat()),
+                    onValueChange = { viewModel.onRepeatIntervalCountChange(it.toInt()) },
+                    valueRange = 1f..maxCount.toFloat(),
+                    steps = (maxCount - 1).coerceAtLeast(1) - 1,
                     colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, activeTickColor = Color.White.copy(alpha = 0.6f))
                 )
                 Text(
-                    text = repeatIntervalLabel(state.repeatIntervalHours, appLocale()),
+                    text = repeatIntervalLabelForUi(state),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -422,6 +511,7 @@ fun CreateReminderSheet(
     if (showTimePicker) {
         ReminderTimeDialog(
             initialTime = triggerTime,
+            is24 = is24HourTimeFormat(),
             onDismiss = { showTimePicker = false },
             onConfirm = { newTime ->
                 if (newTime.hour != triggerTime.hour || newTime.minute != triggerTime.minute) {
@@ -437,6 +527,57 @@ fun CreateReminderSheet(
 
 @Composable
 private fun sheetAccent(): Color = MaterialTheme.colorScheme.primary
+
+/** Resolved interval label ("Не повторять" when repetition is disabled). */
+@Composable
+private fun repeatIntervalLabelForUi(state: CreateReminderViewModel.UiState): String {
+    if (!state.repeatEnabled) return stringResource(R.string.repeat_off)
+    return repeatLabel(state.repeatUnit, state.repeatIntervalCount, 0, appLocale())
+}
+
+/** Stitch glass pill chip for the repeat interval unit options. */
+@Composable
+private fun RepeatUnitChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val interaction = remember { MutableInteractionSource() }
+    val background by animateColorAsState(
+        targetValue = if (selected) accent.copy(alpha = 0.16f) else Color.Transparent,
+        animationSpec = tween(220),
+        label = "repeat chip background"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) accent else stitchInputBorderColor(),
+        animationSpec = tween(220),
+        label = "repeat chip border"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(220),
+        label = "repeat chip content"
+    )
+    Box(
+        modifier = Modifier
+            .livingPress(interaction)
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .border(1.dp, borderColor, RoundedCornerShape(50))
+            .clickable(
+                interactionSource = interaction,
+                indication = null
+            ) { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = label,
+            style = StitchText.labelMd,
+            color = contentColor
+        )
+    }
+}
 
 /** Stitch card-interactive-2 tile: label-md caption + title-md value. */
 @Composable
@@ -482,5 +623,10 @@ private fun resolveError(key: String): String = when (key) {
 private fun formatDate(date: LocalDate, locale: Locale): String =
     date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", locale))
 
-private fun formatTime(time: LocalTime, locale: Locale): String =
-    time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", locale))
+private fun formatTime(time: LocalTime, locale: Locale, is24: Boolean = true): String =
+    time.format(
+        java.time.format.DateTimeFormatter.ofPattern(
+            com.reminders.app.ui.TimeFormat.timePattern(is24),
+            locale
+        )
+    )

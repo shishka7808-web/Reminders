@@ -6,7 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -92,6 +95,7 @@ import com.reminders.app.alarm.ReminderScheduler
 import com.reminders.app.data.CompletedReminder
 import com.reminders.app.data.Reminder
 import com.reminders.app.ui.ReminderFormatter
+import com.reminders.app.ui.is24HourTimeFormat
 import com.reminders.app.ui.ReminderListViewModel
 import com.reminders.app.ui.components.Motion
 import com.reminders.app.ui.components.auroraBrush
@@ -111,15 +115,24 @@ import kotlin.math.roundToInt
 @Composable
 fun MainScreen(
     viewModel: ReminderListViewModel,
+    selectedListId: String,
+    currentListName: String?,
     onAddClick: () -> Unit,
     onEditReminder: (Reminder) -> Unit,
     onEditCompleted: (CompletedReminder) -> Unit,
     onSettingsClick: () -> Unit
 ) {
-    val reminders by viewModel.reminders.collectAsStateWithLifecycle()
-    val completed by viewModel.completed.collectAsStateWithLifecycle()
+    val allReminders by viewModel.reminders.collectAsStateWithLifecycle()
+    val allCompleted by viewModel.completed.collectAsStateWithLifecycle()
     val completingOccurrences by viewModel.completingOccurrences.collectAsStateWithLifecycle()
-    val count = reminders.size
+    // Full isolation between lists: only the reminders (and completed occurrences)
+    // belonging to the currently selected list are shown.
+    val reminders = remember(allReminders, selectedListId) {
+        allReminders.filter { it.listId == selectedListId }
+    }
+    val completed = remember(allCompleted, selectedListId) {
+        allCompleted.filter { it.listId == selectedListId }
+    }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var showClearDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -132,7 +145,7 @@ fun MainScreen(
         // Drawing a second opaque backdrop here would cover the wallpaper.
 
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-            Header(count = count)
+            Header(listName = currentListName)
 
             PermissionBanners()
 
@@ -334,21 +347,46 @@ private fun Banner(
     }
 }
 
-/** Stitch home header: a single display-lg-mobile title over the ambient backdrop. */
+/**
+ * Stitch home header: the display-lg-mobile title over the ambient backdrop with an
+ * optional secondary line naming the currently open custom list. The subtitle is a
+ * bit smaller and less accented than the title, disappears for the main list, and
+ * animates in/out and across list switches.
+ */
 @Composable
-private fun Header(count: Int) {
-    Row(
+private fun Header(listName: String?) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = stringResource(R.string.reminders_title),
             style = StitchText.displayLgMobile,
             color = MaterialTheme.colorScheme.onBackground
         )
+        AnimatedVisibility(
+            visible = listName != null,
+            enter = fadeIn(tween(240)) + expandVertically(
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = 350f)
+            ),
+            exit = fadeOut(tween(160)) + shrinkVertically(spring(stiffness = 400f))
+        ) {
+            AnimatedContent(
+                targetState = listName ?: "",
+                transitionSpec = {
+                    fadeIn(tween(200)) togetherWith fadeOut(tween(140))
+                },
+                label = "list subtitle"
+            ) { name ->
+                Text(
+                    text = stringResource(R.string.header_list_subtitle, name),
+                    style = StitchText.titleMd,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
@@ -506,7 +544,7 @@ private fun ReminderRow(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .fillMaxHeight()
                     .graphicsLayer { alpha = (kotlin.math.abs(animatedOffset) / 80f).coerceIn(0f, 1f) }
                     .clip(RoundedCornerShape(22.dp))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
@@ -551,19 +589,21 @@ private fun ReminderRow(
                     text = reminder.title,
                     style = StitchText.titleMd,
                     color = MaterialTheme.colorScheme.onSurface,
-                    textDecoration = strike,
-                    maxLines = 1
+                    textDecoration = strike
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = ReminderFormatter.formatDetails(
                         reminder,
                         appLocale(),
-                        ZoneId.systemDefault()
+                        ZoneId.systemDefault(),
+                        is24HourTimeFormat()
                     ),
                     style = StitchText.bodyMd,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    // Long repeat labels ("Every 12 hours", "Каждые 3 месяца")
+                    // wrap onto a second line instead of being cut off.
+                    maxLines = 2
                 )
             }
 
@@ -661,7 +701,7 @@ private fun CompletedRow(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .fillMaxHeight()
                 .graphicsLayer { alpha = (kotlin.math.abs(animatedOffset) / 80f).coerceIn(0f, 1f) }
                 .clip(RoundedCornerShape(20.dp))
                 .background(MaterialTheme.colorScheme.error.copy(alpha = 0.3f)),
@@ -703,14 +743,14 @@ private fun CompletedRow(
                     style = StitchText.titleMd,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     textDecoration = TextDecoration.LineThrough,
-                    maxLines = 1
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
                     text = ReminderFormatter.formatDateTime(
                         item.triggerAtEpoch,
                         appLocale(),
-                        ZoneId.systemDefault()
+                        ZoneId.systemDefault(),
+                        is24HourTimeFormat()
                     ),
                     style = StitchText.bodyMd,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

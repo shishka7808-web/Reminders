@@ -1,5 +1,6 @@
 package com.reminders.app.data
 
+import com.reminders.app.backup.BackupManager
 import com.reminders.app.data.db.ReminderDao
 import com.reminders.app.data.db.CompletionResult
 import com.reminders.app.data.db.CompletedEditResult
@@ -48,11 +49,12 @@ class ReminderRepository(
         title: String,
         triggerAtEpoch: Long,
         isFavorite: Boolean,
-        repeatIntervalHours: Int,
+        repeatUnit: Int,
+        repeatIntervalCount: Int,
         repeatCount: Int
     ): Reminder? {
         return when (val result = dao.saveCompletedEdit(
-            id, title, triggerAtEpoch, isFavorite, repeatIntervalHours, repeatCount
+            id, title, triggerAtEpoch, isFavorite, repeatUnit, repeatIntervalCount, repeatCount
         )) {
             CompletedEditResult.NotFound -> throw IllegalStateException("Completed reminder no longer exists")
             CompletedEditResult.Conflict -> throw IllegalStateException("An active reminder with this id already exists")
@@ -82,24 +84,33 @@ class ReminderRepository(
 
     /**
      * Creates a new reminder and notifies listeners (widget refresh + schedule).
+     * The reminder is attached to [listId] (the list that is currently open) and
+     * its repetition is stored as a [RepeatMode] with the trigger time as the anchor.
      */
     suspend fun create(
         title: String,
         triggerAtEpoch: Long,
         isFavorite: Boolean,
-        repeatIntervalHours: Int,
-        repeatCount: Int
+        repeatUnit: Int,
+        repeatIntervalCount: Int,
+        repeatCount: Int,
+        listId: String = ReminderLists.SYSTEM_ID
     ): Reminder {
         val now = System.currentTimeMillis()
+        val repeating = repeatUnit != RepeatUnit.NONE
         val reminder = Reminder(
             id = UUID.randomUUID().toString(),
             title = title.trim(),
             triggerAtEpoch = triggerAtEpoch,
             isFavorite = isFavorite,
-            repeatIntervalHours = repeatIntervalHours,
-            repeatCount = repeatCount,
-            repeatLeft = if (repeatIntervalHours > 0) repeatCount else 0,
-            createdAtEpoch = now
+            repeatIntervalHours = 0,
+            repeatCount = if (repeating) repeatCount else 0,
+            repeatLeft = if (repeating) repeatCount else 0,
+            createdAtEpoch = now,
+            listId = listId,
+            repeatUnit = repeatUnit,
+            repeatIntervalCount = if (repeating) repeatIntervalCount.coerceAtLeast(1) else 0,
+            repeatAnchorEpoch = if (repeating) triggerAtEpoch else 0L
         )
         dao.insert(reminder.toEntity())
         onDataChanged()
@@ -168,8 +179,18 @@ class ReminderRepository(
     suspend fun insertImported(reminder: Reminder): Boolean =
         dao.insertIgnore(reminder.toEntity()) >= 0
 
-    suspend fun importReminders(reminders: List<Reminder>, replace: Boolean) {
-        dao.importReminders(reminders.map { it.toEntity() }, replace)
+    /**
+     * Atomically restores a fully validated backup (lists + reminders + completed
+     * occurrences). With [replace] the current custom lists, reminders and completed
+     * entries are removed first; the protected system list is never touched.
+     */
+    suspend fun importBackup(data: BackupManager.BackupData, replace: Boolean) {
+        dao.importBackup(
+            lists = data.lists.map { it.toEntity() },
+            reminders = data.reminders.map { it.toEntity() },
+            completed = data.completed.map { it.toEntity() },
+            replace = replace
+        )
         onDataChanged()
     }
 
