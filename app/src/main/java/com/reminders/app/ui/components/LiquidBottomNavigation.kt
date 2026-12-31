@@ -34,10 +34,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.reminders.app.ui.theme.isStitchDarkTheme
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
 
 /**
  * Floating glass navigation dock — visual recreation of the Figma Make reference
@@ -57,18 +59,12 @@ import dev.chrisbanes.haze.blur.hazeBlur
  *        full ink colour for contrast over scrolling content;
  *  - motion: press scale 0.95 on the Stitch 120 ms state-change curve.
  *
- * [hazeState] (wired by AppRoot to the NavHost content) gives the dock a live
- * hardware backdrop blur, so the frosted look survives scrolling lists.
+ * [backdrop] (the app-wide Liquid Glass backdrop wired by AppRoot) gives the dock a
+ * live hardware backdrop blur and lens refraction, so the glass survives scrolling.
  *
  * Scope: this file owns the dock's appearance only — no navigation logic, routes,
  * props or handlers are changed here.
  */
-private val dockBlurStyle = HazeBlurStyle {
-    blurRadius(18.dp)
-    noiseFactor(0f)
-    backgroundColor(Color.Transparent)
-}
-
 /** Geometry of the dock, shared by the container and its cells. */
 private val dockCellWidth = 62.dp
 private val dockCellHeight = 50.dp
@@ -81,7 +77,7 @@ fun LiquidBottomNavigation(
     onHome: () -> Unit,
     onAdd: () -> Unit,
     onSettings: () -> Unit,
-    hazeState: HazeState? = null,
+    backdrop: Backdrop? = null,
     modifier: Modifier = Modifier
 ) {
     val dark = isStitchDarkTheme()
@@ -123,13 +119,27 @@ fun LiquidBottomNavigation(
                     ambientColor = dockShadow,
                     spotColor = dockShadow
                 )
-                .clip(dockShape)
                 .then(
-                    if (hazeState != null) {
-                        Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = dockBlurStyle)
-                    } else Modifier
+                    if (backdrop != null) {
+                        // Real Liquid Glass: sample the recorded app backdrop (wallpaper
+                        // + scrolling content) with vibrancy, blur and lens refraction,
+                        // then tint the glass body with the dock gradient.
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { dockShape },
+                            effects = {
+                                vibrancy()
+                                blur(18.dp.toPx())
+                                lens(20.dp.toPx(), 24.dp.toPx())
+                            },
+                            highlight = { Highlight.Default },
+                            shadow = null,
+                            onDrawSurface = { drawRect(brush = dockBrush) }
+                        )
+                    } else {
+                        Modifier.clip(dockShape)
+                    }
                 )
-                .background(dockBrush)
                 .border(1.dp, dockBorder, dockShape)
         ) {
             // Inset specular highlight along the top rim (the reference's ::after

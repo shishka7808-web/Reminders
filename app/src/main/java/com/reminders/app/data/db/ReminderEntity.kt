@@ -2,6 +2,8 @@ package com.reminders.app.data.db
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.reminders.app.data.RepeatUnit
+import com.reminders.app.data.ReminderLists
 
 /**
  * Room entity for active reminders.
@@ -15,5 +17,9 @@ data class ReminderEntity(
     val repeatIntervalHours: Int = 0,
     val repeatCount: Int = 0,
     val repeatLeft: Int = 0,
-    val createdAtEpoch: Long = System.currentTimeMillis()
+    val createdAtEpoch: Long = System.currentTimeMillis(),
+    val listId: String = ReminderLists.SYSTEM_ID,
+    val repeatUnit: Int = RepeatUnit.NONE,
+    val repeatIntervalCount: Int = 0,
+    val repeatAnchorEpoch: Long = 0L
 )

@@ -28,6 +28,10 @@
     <string name="label_repeat">Повторение</string>
     <string name="repeat_off">Не повторять</string>
     <string name="repeat_interval">Интервал повторения</string>
+    <string name="repeat_unit_hours">Часы</string>
+    <string name="repeat_unit_days">Дни</string>
+    <string name="repeat_unit_weeks">Недели</string>
+    <string name="repeat_unit_months">Месяцы</string>
     <string name="repeat_hourly">Каждый час</string>
     <string name="repeat_hours">Каждые %1$d ч</string>
     <string name="repeat_daily">Ежедневно</string>
@@ -84,6 +88,37 @@
     <string name="import_merge_message">Добавить импортированные напоминания к существующим или заменить текущий список?</string>
     <string name="import_add">Добавить</string>
     <string name="import_replace">Заменить</string>
+
+    <!-- Reminder lists -->
+    <string name="lists_title">Списки напоминаний</string>
+    <string name="list_main">Основные</string>
+    <string name="section_time_format">Формат времени</string>
+    <string name="time_format_system">Как в системе</string>
+    <string name="time_format_24">24 часа</string>
+    <string name="time_format_12">12 часов (AM/PM)</string>
+    <string name="time_am">AM</string>
+    <string name="time_pm">PM</string>
+    <string name="list_open">Открыть списки</string>
+    <string name="create_list_title">Новый список</string>
+    <string name="edit_list_title">Редактировать список</string>
+    <string name="list_name_label">Название списка</string>
+    <string name="list_name_hint">Например: Работа</string>
+    <string name="list_name_color">Цвет названия</string>
+    <string name="list_icon_label">Иконка списка</string>
+    <string name="list_create">Создать</string>
+    <string name="list_save">Сохранить</string>
+    <string name="error_empty_list_name">Введите название списка</string>
+    <string name="header_list_subtitle">(Список: %1$s)</string>
+    <string name="list_delete_title">Удалить список «%1$s»?</string>
+    <string name="list_delete_message">Все напоминания, находящиеся в этом списке, будут удалены навсегда. Это действие нельзя отменить.</string>
+
+    <!-- Backup folder -->
+    <string name="backup_folder_path">Внутренняя память/Документы/Напоминания</string>
+    <string name="blur_strength">Сила размытия</string>
+    <string name="background_dim">Затемнение фона</string>
+    <string name="dim_strength">Сила затемнения</string>
+    <string name="backup_failed_title">Резервное копирование</string>
+    <string name="backup_failed_message">Не удалось создать автоматическую резервную копию. Попробуйте выполнить экспорт вручную в настройках приложения.</string>
 
     <!-- Notification -->
     <string name="notification_channel_name">Напоминания</string>

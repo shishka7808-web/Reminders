@@ -7,6 +7,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.reminders.app.data.RepeatCalculator
+import com.reminders.app.data.RepeatUnit
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -22,6 +24,9 @@ interface ReminderDao {
 
     @Query("SELECT * FROM reminders WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ReminderEntity?
+
+    @Query("SELECT * FROM reminders WHERE listId = :listId ORDER BY triggerAtEpoch ASC, createdAtEpoch ASC")
+    suspend fun getEntitiesByList(listId: String): List<ReminderEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: ReminderEntity)
@@ -41,14 +46,11 @@ interface ReminderDao {
     @Query("DELETE FROM reminders")
     suspend fun deleteAll()
 
+    @Query("DELETE FROM reminders WHERE listId = :listId")
+    suspend fun deleteRemindersByList(listId: String)
+
     @Query("SELECT COUNT(*) FROM reminders")
     suspend fun count(): Int
-
-    @Transaction
-    suspend fun importReminders(entities: List<ReminderEntity>, replace: Boolean) {
-        if (replace) deleteAll()
-        entities.forEach { insertIgnore(it) }
-    }
 
     @Query("UPDATE reminders SET isFavorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: String, favorite: Boolean)
@@ -67,6 +69,9 @@ interface ReminderDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCompleted(entity: CompletedReminderEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCompletedIgnore(entity: CompletedReminderEntity): Long
+
     @Update
     suspend fun updateCompleted(entity: CompletedReminderEntity)
 
@@ -76,6 +81,9 @@ interface ReminderDao {
     @Query("DELETE FROM completed_reminders WHERE id = :id")
     suspend fun deleteCompletedById(id: String)
 
+    @Query("DELETE FROM completed_reminders WHERE listId = :listId")
+    suspend fun deleteCompletedByList(listId: String)
+
     /** Completed entries have no repeat settings; their effective repeat is off. */
     @Transaction
     suspend fun saveCompletedEdit(
@@ -83,27 +91,34 @@ interface ReminderDao {
         title: String,
         triggerAtEpoch: Long,
         isFavorite: Boolean,
-        repeatIntervalHours: Int,
+        repeatUnit: Int,
+        repeatIntervalCount: Int,
         repeatCount: Int
     ): CompletedEditResult {
         val completed = getCompletedById(id) ?: return CompletedEditResult.NotFound
         val changed = completed.title.trim() != title || completed.triggerAtEpoch != triggerAtEpoch ||
-            repeatIntervalHours > 0
+            repeatUnit != RepeatUnit.NONE
         if (!changed) {
             if (completed.isFavorite != isFavorite) {
                 updateCompleted(completed.copy(isFavorite = isFavorite))
             }
             return CompletedEditResult.Unchanged
         }
+        val repeating = repeatUnit != RepeatUnit.NONE
         val active = ReminderEntity(
             id = completed.id,
             title = title,
             triggerAtEpoch = triggerAtEpoch,
             isFavorite = isFavorite,
-            repeatIntervalHours = repeatIntervalHours,
-            repeatCount = if (repeatIntervalHours > 0) repeatCount else 0,
-            repeatLeft = if (repeatIntervalHours > 0) repeatCount else 0,
-            createdAtEpoch = completed.createdAtEpoch
+            repeatIntervalHours = 0,
+            repeatCount = if (repeating) repeatCount else 0,
+            repeatLeft = if (repeating) repeatCount else 0,
+            createdAtEpoch = completed.createdAtEpoch,
+            // A reactivated reminder stays in the list it was completed in.
+            listId = completed.listId,
+            repeatUnit = repeatUnit,
+            repeatIntervalCount = if (repeating) repeatIntervalCount.coerceAtLeast(1) else 0,
+            repeatAnchorEpoch = if (repeating) triggerAtEpoch else 0L
         )
         // Never overwrite an active reminder with the same id.
         if (insertIgnore(active) == -1L) return CompletedEditResult.Conflict
@@ -119,6 +134,10 @@ interface ReminderDao {
      *
      * Checks the requested occurrence inside the same transaction as the mutation.
      * A completed result carries the next occurrence, or null at the end of a series.
+     *
+     * The next occurrence is computed per reminder from its own repeat mode and
+     * anchor (see [RepeatCalculator]), so changing one reminder never affects
+     * another one.
      */
     @Transaction
     suspend fun completeTransaction(id: String, occurrenceAt: Long): CompletionResult {
@@ -131,20 +150,82 @@ interface ReminderDao {
                 triggerAtEpoch = entity.triggerAtEpoch,
                 completedAtEpoch = System.currentTimeMillis(),
                 isFavorite = entity.isFavorite,
-                createdAtEpoch = entity.createdAtEpoch
+                createdAtEpoch = entity.createdAtEpoch,
+                listId = entity.listId
             )
         )
-        val interval = entity.repeatIntervalHours
-        if (interval <= 0 || entity.repeatLeft <= 0) {
+        // End of the series: one-shot reminder or no repetitions left.
+        if (entity.repeatLeft <= 0) {
+            deleteById(id)
+            return CompletionResult.Completed(null)
+        }
+        val next = RepeatCalculator.nextOccurrence(
+            unit = entity.repeatUnit,
+            count = entity.repeatIntervalCount,
+            currentEpoch = entity.triggerAtEpoch,
+            anchorEpoch = entity.repeatAnchorEpoch,
+            legacyIntervalHours = entity.repeatIntervalHours
+        )
+        if (next == null) {
             deleteById(id)
             return CompletionResult.Completed(null)
         }
         val updated = entity.copy(
-            triggerAtEpoch = entity.triggerAtEpoch + interval * 60L * 60L * 1000L,
+            triggerAtEpoch = next,
             repeatLeft = entity.repeatLeft - 1
         )
         update(updated)
         return CompletionResult.Completed(updated)
+    }
+
+    // ---- List-scoped operations (transactions span the related tables) ----
+
+    /**
+     * Deletes a custom list together with all of its reminders and completed
+     * occurrences in a single transaction, so the storage can never end up with
+     * a list removed but its reminders orphaned. Returns the deleted reminders
+     * so callers can cancel their alarms/notifications.
+     */
+    @Transaction
+    suspend fun deleteListCascade(listId: String): List<ReminderEntity> {
+        val reminders = getEntitiesByList(listId)
+        deleteCompletedByList(listId)
+        deleteRemindersByList(listId)
+        // The isSystem = 0 guard also protects the main list at the SQL level.
+        deleteListRowGuarded(listId)
+        return reminders
+    }
+
+    @Query("DELETE FROM reminder_lists WHERE id = :listId AND isSystem = 0")
+    suspend fun deleteListRowGuarded(listId: String)
+
+    @Query("DELETE FROM reminder_lists WHERE isSystem = 0")
+    suspend fun deleteAllCustomLists()
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertListIgnore(entity: ReminderListEntity): Long
+
+    /**
+     * Atomically restores a fully validated backup. With [replace] the current
+     * lists (except the protected system list), reminders and completed entries
+     * are deleted first. The whole operation runs in one Room transaction, so a
+     * failure in the middle leaves the database exactly as it was.
+     */
+    @Transaction
+    suspend fun importBackup(
+        lists: List<ReminderListEntity>,
+        reminders: List<ReminderEntity>,
+        completed: List<CompletedReminderEntity>,
+        replace: Boolean
+    ) {
+        if (replace) {
+            deleteAll()
+            deleteAllCompleted()
+            deleteAllCustomLists()
+        }
+        lists.forEach { insertListIgnore(it) }
+        reminders.forEach { insertIgnore(it) }
+        completed.forEach { insertCompletedIgnore(it) }
     }
 }
 

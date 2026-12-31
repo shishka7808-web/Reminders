@@ -10,7 +10,8 @@ import android.widget.RemoteViewsService
 import com.reminders.app.R
 import com.reminders.app.RemindersApplication
 import com.reminders.app.data.Reminder
-import com.reminders.app.data.repeatIntervalLabel
+import com.reminders.app.ui.TimeFormat
+import com.reminders.app.data.repeatLabel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -44,18 +45,24 @@ class RemindersListFactory(private val context: Context) : RemoteViewsService.Re
 
     private var reminders: List<Reminder> = emptyList()
     private var dark = true
+    private var is24 = true
 
     override fun onCreate() {}
 
     override fun onDataSetChanged() {
         val app = context.applicationContext as RemindersApplication
-        reminders = try {
-            dark = RemindersWidgetProvider.isDark(context)
+        try {
             kotlinx.coroutines.runBlocking {
-                app.reminderRepository.getAll()
+                dark = RemindersWidgetProvider.isDark(context)
+                is24 = TimeFormat.is24(context, app.settingsRepository.getTimeFormatSnapshot())
+                val all = app.reminderRepository.getAll()
+                // The widget shows only the list chosen inside the widget:
+                // reminders from other lists are never mixed in.
+                val listId = app.settingsRepository.getWidgetListIdSnapshot()
+                reminders = all.filter { it.listId == listId }
             }
         } catch (_: Exception) {
-            emptyList()
+            reminders = emptyList()
         }
     }
 
@@ -117,16 +124,22 @@ class RemindersListFactory(private val context: Context) : RemoteViewsService.Re
         }
 
     override fun getViewTypeCount(): Int = 1
-    override fun getItemId(position: Int): Long = reminders[position].id.hashCode().toLong()
+    // Defensive indexing: the system may query ids for rows that no longer
+    // exist after a data refresh; never throw from this callback.
+    override fun getItemId(position: Int): Long =
+        reminders.getOrNull(position)?.id.hashCode()?.toLong() ?: 0L
     override fun hasStableIds(): Boolean = true
 
     private fun formatDetails(reminder: Reminder): String {
         val zone = ZoneId.systemDefault()
         val dt = Instant.ofEpochMilli(reminder.triggerAtEpoch).atZone(zone)
         val dateFmt = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(contextAppLocale(context))
-        val timeFmt = DateTimeFormatter.ofPattern("HH:mm", contextAppLocale(context))
+        val timeFmt = DateTimeFormatter.ofPattern(
+            TimeFormat.timePattern(is24),
+            contextAppLocale(context)
+        )
         val repeat = if (reminder.repeats) {
-            " · " + repeatIntervalLabel(reminder.repeatIntervalHours, contextAppLocale(context))
+            " · " + repeatLabel(reminder.repeatUnit, reminder.repeatIntervalCount, reminder.repeatIntervalHours, contextAppLocale(context))
         } else ""
         return "${dt.format(dateFmt)} · ${dt.format(timeFmt)}$repeat"
     }

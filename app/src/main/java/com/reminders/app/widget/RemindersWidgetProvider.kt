@@ -35,11 +35,14 @@ class RemindersWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_COMPLETE = "com.reminders.app.widget.action.COMPLETE"
         const val ACTION_TOGGLE_FAVORITE = "com.reminders.app.widget.action.TOGGLE_FAVORITE"
+        /** Tapped by tapping the widget header: switches to the next list, cyclically. */
+        const val ACTION_CYCLE_LIST = "com.reminders.app.widget.action.CYCLE_LIST"
         /** Template action for ListView item buttons; the real verb arrives as a fill-in extra. */
         const val ACTION_ITEM = "com.reminders.app.widget.action.ITEM"
         const val EXTRA_REMINDER_ID = "extra_reminder_id"
         const val EXTRA_ITEM_ACTION = "extra_item_action"
         const val EXTRA_OCCURRENCE_AT = "extra_occurrence_at"
+        const val EXTRA_LIST_ID = "extra_list_id"
         private const val TAG = "RemindersWidgetProvider"
 
         internal fun isDark(context: Context): Boolean {
@@ -57,16 +60,49 @@ class RemindersWidgetProvider : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, RemindersWidgetProvider::class.java))
             for (id in ids) {
-                updateWidget(context, manager, id)
+                updateWidgetSafe(context, manager, id)
+            }
+        }
+
+        // Never let a widget rendering problem crash the app process: any
+        // failure inside [updateWidget] is logged and swallowed here.
+        private fun updateWidgetSafe(context: Context, manager: AppWidgetManager, widgetId: Int) {
+            try {
+                updateWidget(context, manager, widgetId)
+            } catch (t: Throwable) {
+                Log.e(TAG, "updateWidget failed id=$widgetId", t)
             }
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+            val app = context.applicationContext as RemindersApplication
             val views = RemoteViews(context.packageName, R.layout.reminders_widget_layout)
             val dark = isDark(context)
             views.setInt(R.id.widget_root, "setBackgroundResource", if (dark) R.drawable.widget_preview_bg else R.drawable.widget_light_bg)
             views.setTextColor(R.id.widget_title, if (dark) Color.WHITE else Color.rgb(27, 36, 64))
             views.setTextColor(R.id.widget_empty, if (dark) 0xB3FFFFFF.toInt() else Color.rgb(80, 90, 115))
+
+            // Header shows the active list in parentheses, e.g.
+            // "Напоминания (Основные)". Tapping the header switches the widget
+            // to the next list (cyclically) without leaving the home screen.
+            val listId = runBlocking { app.settingsRepository.getWidgetListIdSnapshot() }
+            val listName = runBlocking {
+                val list = app.reminderListRepository.getById(listId)
+                if (list == null || list.isSystem) context.getString(R.string.list_main) else list.name
+            }
+            views.setTextViewText(
+                R.id.widget_title,
+                context.getString(R.string.app_name) + " (" + listName + ")"
+            )
+            val cycleList = PendingIntent.getBroadcast(
+                context,
+                1002,
+                Intent(context, RemindersWidgetProvider::class.java).apply {
+                    action = ACTION_CYCLE_LIST
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_title, cycleList)
 
             // "Add" button opens the app directly in create mode.
             val addIntent = Intent(context, MainActivity::class.java).apply {
@@ -117,12 +153,14 @@ class RemindersWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                for (id in appWidgetIds) updateWidget(context, manager, id)
-                RemindersWidgetService.requestRefresh(context)
-            } finally {
-                pending.finish()
-            }
+                try {
+                    for (id in appWidgetIds) updateWidget(context, manager, id)
+                    RemindersWidgetService.requestRefresh(context)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "onUpdate failed", t)
+                } finally {
+                    pending.finish()
+                }
         }
     }
 
@@ -162,10 +200,31 @@ class RemindersWidgetProvider : AppWidgetProvider() {
         when (intent.action) {
             ACTION_COMPLETE -> runAction("complete", intent.getStringExtra(EXTRA_REMINDER_ID))
             ACTION_TOGGLE_FAVORITE -> runAction("favorite", intent.getStringExtra(EXTRA_REMINDER_ID))
-            ACTION_ITEM -> runAction(
-                intent.getStringExtra(EXTRA_ITEM_ACTION),
-                intent.getStringExtra(EXTRA_REMINDER_ID)
-            )
+            ACTION_ITEM -> {
+                val itemAction = intent.getStringExtra(EXTRA_ITEM_ACTION)
+                runAction(itemAction, intent.getStringExtra(EXTRA_REMINDER_ID))
+            }
+            ACTION_CYCLE_LIST -> {
+                val pending = goAsync()
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    try {
+                        // Tap = "next list", wrapping around the list order.
+                        val order = app.reminderListRepository.getAll()
+                        if (order.isNotEmpty()) {
+                            val currentId = app.settingsRepository.getWidgetListIdSnapshot()
+                            val index = order.indexOfFirst { it.id == currentId }
+                            val next = order[(if (index < 0) 0 else index + 1) % order.size]
+                            app.settingsRepository.setWidgetListId(next.id)
+                        }
+                        updateAll(context)
+                        RemindersWidgetService.requestRefresh(context)
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "cycle_list failed", t)
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
         }
     }
 }

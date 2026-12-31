@@ -12,6 +12,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.getValue
@@ -23,6 +24,8 @@ import com.reminders.app.alarm.ReminderScheduler
 import com.reminders.app.data.AppLanguage
 import com.reminders.app.data.ThemeMode
 import com.reminders.app.ui.AppRoot
+import com.reminders.app.widget.RemindersWidgetProvider
+import com.reminders.app.widget.RemindersWidgetService
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.Locale
@@ -42,6 +45,17 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
 
         if (savedInstanceState == null) handleWidgetIntent(intent)
+
+        // Re-inflate already-placed widgets: after an app update the launcher can
+        // keep showing the previous layout/wiring until the next host update.
+        // Runs off the main thread and never propagates exceptions: a widget
+        // problem must never prevent the app from starting.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                RemindersWidgetProvider.updateAll(this@MainActivity)
+                RemindersWidgetService.requestRefresh(this@MainActivity)
+            }
+        }
 
         setContent {
             var themeMode by remember {

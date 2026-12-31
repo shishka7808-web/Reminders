@@ -4,20 +4,27 @@ import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
 
-/** Blur radius (px) applied to the wallpaper layer when background blur is on. */
-private const val WALLPAPER_BLUR_RADIUS_PX = 32f
+/** Maximum wallpaper blur radius (px), applied at 100% blur strength. */
+internal const val WALLPAPER_BLUR_MAX_PX = 32f
+
+/** Maximum black overlay alpha for background dimming, applied at 100% strength. */
+internal const val BACKGROUND_DIM_MAX_ALPHA = 0.8f
 
 /**
  * Single source of the app background. Renders the user-chosen wallpaper (or the
@@ -33,7 +40,9 @@ private const val WALLPAPER_BLUR_RADIUS_PX = 32f
 fun UserBackground(
     uriString: String,
     backdropBlurRadius: Float = 0f,
-    wallpaperBlur: Boolean = false,
+    wallpaperBlurRadiusPx: Float = 0f,
+    dimAlpha: Float = 0f,
+    backdrop: LayerBackdrop? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -59,7 +68,14 @@ fun UserBackground(
     Box(Modifier.fillMaxSize().liquidBackdropBlur(backdropBlurRadius)) {
         // Isolated background layer: the blur RenderEffect (if any) is applied
         // here only, so cards, text and navigation above stay sharp.
-        Box(Modifier.fillMaxSize().liquidBackdropBlur(if (wallpaperBlur) WALLPAPER_BLUR_RADIUS_PX else 0f)) {
+        // When a Liquid Glass [backdrop] is supplied, this layer is also recorded as
+        // the glass source, so floating surfaces refract the real wallpaper/aurora.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                .liquidBackdropBlur(if (wallpaperBlurRadiusPx > 0f) wallpaperBlurRadiusPx else 0f)
+        ) {
             val bitmap = bitmapState.value
             if (bitmap == null) {
                 AuroraBackground()
@@ -72,6 +88,11 @@ fun UserBackground(
                     alpha = 1.0f
                 )
             }
+        }
+        // Dimming overlay above the wallpaper, below the UI content: cards, text
+        // and navigation stay fully readable at any dim strength.
+        if (dimAlpha > 0f) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
         }
         content()
     }

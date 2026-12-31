@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Haze 2 artifacts are compiled with Kotlin 2.4 (metadata 2.4.0) while
+// Backdrop 2 artifacts are compiled with Kotlin 2.4 (metadata 2.4.0) while
 // AGP 9.5.3 bundles the KGP 2.2.10 compiler (reads up to 2.3.0). The
 // metadata format is stable within the 2.x line, so skip the version gate
 // instead of dragging the whole toolchain to a newer Kotlin.
@@ -16,17 +16,21 @@ kotlin {
 
 // Single source of truth for the app version: drives versionName, the launcher
 // label ("Напоминания X.Y") and the staged APK file name (Reminders_X.Y.apk).
-val appVersionName = "1.4"
-val appVersionCode = 5
+val appVersionName = "1.5"
+val appVersionCode = 6
 
 android {
     namespace = "com.reminders.app"
     // Android 16 migration: minSdk/targetSdk pinned to 36 (Android 16).
-    // compileSdk stays at 37: the project's Compose BOM (2025.05.00 →
-    // compose-ui 1.12.1) hard-requires compileSdk >= 37; lowering it to 36
-    // would force a Compose downgrade. compileSdk only widens the compile-time
-    // API surface; runtime behaviour on devices is governed by minSdk/targetSdk.
-    compileSdk = 37
+    // compileSdk 37.2: the Liquid Glass `backdrop` 2.0.2 library (io.github.kyant0)
+    // and the Compose 1.13.0 it pulls in hard-require compiling against Android API
+    // 37.2. Only the compile-time API surface widens; runtime behaviour on devices is
+    // governed by minSdk/targetSdk, so the app still installs and runs on Android 16+.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.reminders.app"
@@ -55,6 +59,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Debug builds are signed with the release key so debug and release
+            // APKs are interchangeable on a device: no signature conflicts
+            // (INSTALL_FAILED_UPDATE_COMPATIBLE) when switching between them.
+            signingConfig = signingConfigs.getByName("release")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -111,10 +121,9 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
 
-    // Haze 2 — hardware backdrop blur for the Liquid Glass surfaces.
-    implementation(libs.haze)
-    implementation(libs.haze.blur)
-    implementation(libs.haze.blur.materials)
+    // Backdrop (io.github.kyant0) — real Liquid Glass: backdrop sampling,
+    // blur, lens refraction and vibrancy for the glass surfaces.
+    implementation(libs.backdrop)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
